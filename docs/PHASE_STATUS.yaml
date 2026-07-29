@@ -1,0 +1,29 @@
+phase: ingest-extraction-graph-retrieval
+status: IN_PROGRESS
+phase_dir: docs/phases/phase-005-ingest-extraction-graph
+
+gates:
+  prd: PASS
+  adr_draft: PENDING
+  design: PENDING
+  adr_review: PENDING
+  implementation: PENDING
+  tests: PENDING
+  review: PENDING
+
+exit_criteria:
+  critical_issues: 0
+  major_issues: 0
+  tests_pass: false
+
+retry_counts:
+  pm: 0
+  lead_engineer: 0
+  engineer: 0
+  adr_reviewer: 0
+  qa: 0
+  reviewer: 0
+
+approved: false
+ready_for_next_phase: false
+tasks: []
