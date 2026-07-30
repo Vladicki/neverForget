@@ -45,7 +45,14 @@ test("runHarness executes an instrument then emits cited answer and done", async
   for await (const event of runHarness("tell me about raft", "test")) events.push(event);
 
   expect(events.some((e: any) => e.type === "step" && e.instrument === "read_memory")).toBe(true);
-  expect(events.some((e: any) => e.type === "tool_result" && e.ok === true)).toBe(true);
+  const toolResult = events.find((e: any) => e.type === "tool_result") as any;
+  expect(toolResult).toMatchObject({
+    type: "tool_result",
+    instrument: "read_memory",
+    ok: true,
+    resultIds: ["11111111-1111-1111-1111-111111111111"],
+  });
+  expect(toolResult.response.results[0].text).toBe("Raft uses leader election.");
   const answer = events.find((e: any) => e.type === "answer") as any;
   expect(answer.cited).toEqual(["11111111-1111-1111-1111-111111111111"]);
   expect(events.at(-1)).toMatchObject({ type: "done", model: "test-model" });

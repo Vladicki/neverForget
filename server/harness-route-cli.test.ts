@@ -2,6 +2,13 @@ import { expect, mock, test } from "bun:test";
 
 async function* fakeRunHarness() {
   yield { type: "status", text: "starting" };
+  yield {
+    type: "tool_result",
+    instrument: "read_memory",
+    ok: true,
+    resultIds: ["11111111-1111-1111-1111-111111111111"],
+    response: { results: [{ title: "Raft notes" }] },
+  };
   yield { type: "answer", answer: "done", cited: [], invalid: [] };
   yield { type: "done", ms: 1, steps: 0, model: "test" };
 }
@@ -32,6 +39,8 @@ test("handleHarnessRun streams SSE events", async () => {
   const text = await res.text();
   expect(text).toContain('"type":"answer"');
   expect(text).toContain('"type":"done"');
+  expect(text).toContain('"instrument":"read_memory"');
+  expect(text).toContain('"title":"Raft notes"');
 });
 
 test("parseHarnessCliArgs joins query args", async () => {

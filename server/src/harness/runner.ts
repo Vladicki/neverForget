@@ -7,7 +7,7 @@ import { HARNESS_PROMPT } from "./prompt.ts";
 export type HarnessEvent =
   | { type: "status"; text: string }
   | { type: "step"; instrument: string; args: Record<string, unknown> }
-  | { type: "tool_result"; instrument: string; ok: boolean }
+  | { type: "tool_result"; instrument: string; ok: boolean; resultIds: string[]; response: Record<string, unknown> }
   | { type: "answer"; answer: string; cited: string[]; invalid: string[] }
   | { type: "done"; ms: number; steps: number; model: string }
   | { type: "error"; message: string };
@@ -61,7 +61,7 @@ export async function* runHarness(query: string, surface = "harness"): AsyncGene
         yield { type: "step", instrument: call.name, args: call.args };
         yield { type: "status", text: statusLine(call.name, call.args) };
         const result = await execHarnessInstrument(call.name, call.args, retrievedIds);
-        yield { type: "tool_result", instrument: call.name, ok: result.ok };
+        yield { type: "tool_result", instrument: call.name, ok: result.ok, resultIds: result.resultIds, response: result.response };
         contents.push(fnResponse(call.name, result.response));
       }
     }
@@ -85,6 +85,7 @@ function fnResponse(name: string, response: Record<string, unknown>): GeminiCont
 
 function statusLine(name: string, args: Record<string, unknown>): string {
   if (name === "read_memory") return `reading memory · ${String((args as any).query ?? "").slice(0, 60)}`;
+  if (name === "get_item") return `reading item · ${String((args as any).item_id ?? "").slice(0, 8)}`;
   if (name === "write_memory") return `writing memory · ${String((args as any).title ?? "").slice(0, 60)}`;
   if (name === "web_search") return `checking web · ${String((args as any).query_or_url ?? "").slice(0, 60)}`;
   return `running ${name}`;
