@@ -170,6 +170,124 @@ footer b { color: var(--ink); font-weight: 500; }
   pre.hand { opacity: 1; }
 }
 
+.harness-chat {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  top: 118px;
+  transform: translateX(-50%);
+  width: min(720px, calc(100vw - 28px));
+  max-height: calc(100vh - 150px);
+  overflow: auto;
+  background: var(--bg-raised);
+  border: 1px solid var(--ink);
+  box-shadow: 0 22px 80px rgba(0, 0, 0, 0.28);
+  padding: 14px;
+}
+.harness-chat[hidden] { display: none; }
+.harness-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+.harness-head .glyph { color: var(--signal); margin-right: 6px; }
+.harness-close {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font: inherit;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+}
+.harness-query {
+  margin: 12px 0;
+  padding: 10px 12px;
+  background: var(--bg-sunken);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.harness-trace {
+  border-left: 1px solid var(--signal);
+  padding-left: 10px;
+  margin-bottom: 12px;
+  color: var(--ink-dim);
+  font-size: 12px;
+}
+.trace-row::before {
+  content: '•';
+  color: var(--signal);
+  margin-right: 8px;
+}
+.harness-answer {
+  white-space: pre-wrap;
+  margin-bottom: 14px;
+}
+.harness-section { margin-top: 14px; }
+.harness-section h2 {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--ink-dim);
+  margin-bottom: 8px;
+}
+.result-card {
+  border: 1px solid var(--line);
+  background: var(--bg-sunken);
+  padding: 10px;
+  margin-bottom: 8px;
+}
+.result-card.imported { border-color: var(--signal); }
+.card-kicker {
+  color: var(--ink-dim);
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+.result-card h3 {
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.2;
+  margin-bottom: 4px;
+}
+.result-card p {
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.card-actions a,
+.card-actions button,
+.selection-save {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+  padding: 4px 8px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.card-actions button:disabled { color: var(--ink-dim); cursor: default; }
+.selection-save {
+  position: sticky;
+  bottom: 8px;
+  float: right;
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+
 /* ============ COLLECTIONS PAGE (topbar adapted from item-v11) ============ */
 body.collections-page::before, body.item-page::before {
   content: ''; position: fixed; inset: 0;
