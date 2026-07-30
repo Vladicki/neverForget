@@ -8,3 +8,5 @@ dockerfile/.env
 data/
 server/eval/checkpoint.json
 server/eval/report.json
+
+.worktrees/
