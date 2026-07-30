@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="klein">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEVER FORGET — Design System v1.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   NEVER FORGET — DESIGN TOKENS
+   Three themes, one signal color.
+   ============================================================ */
+
+:root {
+  /* shared */
+  --signal: #FF4D1F;
+  --signal-soft: #FFB03A;
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --radius: 2px;
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 40px;
+  --space-5: 64px;
+  --space-6: 104px;
+  --dur-fast: 120ms;
+  --dur-med: 240ms;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* ---------- THEME 01 : KLEIN (blue) ---------- */
+[data-theme="klein"] {
+  --bg: #1400C8;
+  --bg-raised: #2312D6;
+  --bg-sunken: #0E008F;
+  --ink: #EFEBD8;
+  --ink-dim: #A8A0E8;
+  --line: #4A3AE0;
+  --dot: #EFEBD8;
+  --thumb-bg: #0E008F;
+  --focus: #EFEBD8;
+  --selection-bg: #EFEBD8;
+  --selection-ink: #1400C8;
+}
+
+/* ---------- THEME 02 : ARCHIVE (dark) ---------- */
+[data-theme="archive"] {
+  --bg: #0B0B0A;
+  --bg-raised: #161614;
+  --bg-sunken: #050505;
+  --ink: #E8E4D8;
+  --ink-dim: #7A776C;
+  --line: #2A2A26;
+  --dot: #E8E4D8;
+  --thumb-bg: #050505;
+  --focus: #FF4D1F;
+  --selection-bg: #E8E4D8;
+  --selection-ink: #0B0B0A;
+}
+
+/* ---------- THEME 03 : COORDINATE (light) ---------- */
+[data-theme="coordinate"] {
+  --bg: #E9F0F2;
+  --bg-raised: #F6FAFB;
+  --bg-sunken: #DCE6E9;
+  --ink: #101418;
+  --ink-dim: #66727A;
+  --line: #C6D3D8;
+  --dot: #101418;
+  --thumb-bg: #DCE6E9;
+  --focus: #FF4D1F;
+  --selection-bg: #101418;
+  --selection-ink: #E9F0F2;
+}
+
+/* ============================================================ */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+::selection { background: var(--selection-bg); color: var(--selection-ink); }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.65;
+  transition: background var(--dur-med) var(--ease), color var(--dur-med) var(--ease);
+}
+
+/* halftone backdrop — the coordinate-poster dot field */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: radial-gradient(circle, var(--dot) 0.8px, transparent 0.8px);
+  background-size: 14px 14px;
+  opacity: 0.07;
+  pointer-events: none;
+  z-index: 0;
+}
+
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- layout shell ---------- */
+.shell { display: flex; position: relative; z-index: 1; }
+
+nav.toc {
+  position: sticky; top: 0; height: 100vh;
+  width: 232px; flex-shrink: 0;
+  border-right: 1px solid var(--line);
+  padding: var(--space-3) var(--space-2);
+  display: flex; flex-direction: column; gap: 2px;
+  overflow-y: auto;
+}
+nav.toc .logo {
+  font-family: var(--font-display); font-weight: 700;
+  font-size: 15px; letter-spacing: 0.04em;
+  margin-bottom: var(--space-3);
+  display: flex; align-items: center; gap: 8px;
+}
+nav.toc a {
+  text-decoration: none; font-size: 12px;
+  padding: 5px 8px; border-radius: var(--radius);
+  color: var(--ink-dim);
+  transition: color var(--dur-fast) var(--ease);
+}
+nav.toc a:hover { color: var(--ink); }
+nav.toc a b { color: var(--ink); font-weight: 500; margin-right: 6px; }
+
+main { flex: 1; max-width: 980px; padding: var(--space-4) var(--space-5) var(--space-6); }
+
+/* ---------- theme switcher ---------- */
+.themebar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; gap: 8px; align-items: center;
+  padding: 12px 0; margin-bottom: var(--space-4);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  transition: background var(--dur-med) var(--ease);
+}
+.themebar span.lbl { font-size: 11px; color: var(--ink-dim); letter-spacing: 0.12em; text-transform: uppercase; margin-right: 8px; }
+.themebar button {
+  font-family: var(--font-mono); font-size: 12px;
+  background: transparent; color: var(--ink-dim);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 6px 14px; cursor: pointer;
+  transition: all var(--dur-fast) var(--ease);
+}
+.themebar button:hover { color: var(--ink); border-color: var(--ink-dim); }
+.themebar button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* ---------- typography ---------- */
+h1 {
+  font-family: var(--font-display); font-weight: 700;
+  font-size: clamp(40px, 6vw, 72px); line-height: 1.0;
+  letter-spacing: -0.02em; margin-bottom: var(--space-2);
+}
+h2 {
+  font-family: var(--font-display); font-weight: 700;
+  font-size: 26px; letter-spacing: -0.01em;
+  margin-bottom: var(--space-2);
+}
+h3 {
+  font-family: var(--font-display); font-weight: 500;
+  font-size: 16px; margin-bottom: var(--space-1);
+}
+p { max-width: 68ch; margin-bottom: var(--space-2); }
+p.dim, span.dim { color: var(--ink-dim); }
+section { margin-bottom: var(--space-6); scroll-margin-top: 80px; }
+
+.eyebrow {
+  font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--ink-dim); margin-bottom: 10px;
+  display: flex; align-items: center; gap: 10px;
+}
+.eyebrow::before { content: '✳'; color: var(--signal); font-size: 13px; }
+
+.coord { font-family: var(--font-mono); font-size: 12px; color: var(--ink-dim); }
+.coord b { color: var(--ink); font-weight: 500; }
+
+/* the orange signal axis — from the Coordinate poster */
+.axis {
+  height: 2px; border: 0; margin: var(--space-4) 0;
+  background: linear-gradient(90deg, transparent, var(--signal-soft), var(--signal), var(--signal-soft), transparent);
+}
+
+/* ---------- swatches ---------- */
+.swatch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-2); margin: var(--space-3) 0; }
+.swatch { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.swatch .chip { height: 84px; }
+.swatch .meta { padding: 10px 12px; font-size: 11px; line-height: 1.5; }
+.swatch .meta b { display: block; font-size: 12px; }
+.swatch .meta span { color: var(--ink-dim); }
+
+/* ---------- specimen table ---------- */
+table.spec { width: 100%; border-collapse: collapse; margin: var(--space-3) 0; font-size: 12px; }
+table.spec th {
+  text-align: left; font-weight: 500; padding: 10px 12px;
+  border-bottom: 1px solid var(--ink); font-size: 11px;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim);
+}
+table.spec td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+
+.type-demo-display { font-family: var(--font-display); }
+.type-demo-mono { font-family: var(--font-mono); }
+
+/* ---------- component playground ---------- */
+.stage {
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--bg-raised); padding: var(--space-4);
+  margin: var(--space-3) 0;
+  display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center;
+  transition: background var(--dur-med) var(--ease);
+}
+.stage.col { flex-direction: column; align-items: stretch; }
+.stage-label { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); width: 100%; margin-bottom: 4px; }
+
+/* buttons */
+.btn {
+  font-family: var(--font-mono); font-size: 13px; font-weight: 500;
+  padding: 10px 20px; border-radius: var(--radius); cursor: pointer;
+  border: 1px solid transparent;
+  transition: all var(--dur-fast) var(--ease);
+}
+.btn-primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn-primary:hover { background: transparent; color: var(--ink); }
+.btn-secondary { background: transparent; color: var(--ink); border-color: var(--ink); }
+.btn-secondary:hover { background: var(--ink); color: var(--bg); }
+.btn-ghost { background: transparent; color: var(--ink-dim); border-color: transparent; }
+.btn-ghost:hover { color: var(--ink); border-color: var(--line); }
+.btn-signal { background: var(--signal); color: #FFF; border-color: var(--signal); }
+.btn-signal:hover { filter: brightness(1.1); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* inputs */
+.input {
+  font-family: var(--font-mono); font-size: 13px;
+  background: var(--bg-sunken); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 10px 14px; min-width: 260px;
+  transition: border-color var(--dur-fast) var(--ease);
+}
+.input::placeholder { color: var(--ink-dim); }
+.input:focus { border-color: var(--ink); outline: none; }
+
+/* command bar */
+.cmdbar {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--bg-sunken); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 14px 18px; width: 100%;
+}
+.cmdbar .glyph { color: var(--signal); }
+.cmdbar input { background: transparent; border: 0; color: var(--ink); font-family: var(--font-mono); font-size: 14px; flex: 1; outline: none; }
+.cmdbar input::placeholder { color: var(--ink-dim); }
+.cmdbar kbd {
+  font-family: var(--font-mono); font-size: 11px; color: var(--ink-dim);
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 7px;
+}
+
+/* tags — coordinate parentheses style */
+.tag {
+  font-size: 12px; color: var(--ink); cursor: pointer;
+  padding: 4px 6px; border-radius: var(--radius);
+  transition: all var(--dur-fast) var(--ease);
+}
+.tag::before { content: '( '; color: var(--ink-dim); }
+.tag::after { content: ' )'; color: var(--ink-dim); }
+.tag:hover { background: var(--ink); color: var(--bg); }
+.tag:hover::before, .tag:hover::after { color: var(--bg); }
+.tag.on { background: var(--ink); color: var(--bg); }
+.tag.on::before, .tag.on::after { color: var(--bg); }
+
+/* item cards + dither decay */
+.card-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-2); width: 100%; }
+.card {
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--bg); overflow: hidden; cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.card:hover { transform: translateY(-2px); border-color: var(--ink-dim); }
+.card .thumb {
+  height: 110px; background: var(--thumb-bg); position: relative;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-size: 30px; color: var(--ink);
+}
+.card .thumb::after {
+  content: ''; position: absolute; inset: 0;
+  background-image: radial-gradient(circle, var(--bg) 1px, transparent 1px);
+  background-size: 4px 4px;
+}
+.card.decay-0 .thumb::after { opacity: 0; }
+.card.decay-1 .thumb::after { opacity: 0.45; background-size: 3px 3px; }
+.card.decay-2 .thumb::after { opacity: 0.8; background-size: 5px 5px; }
+.card .body { padding: 12px 14px; }
+.card .body b { display: block; font-family: var(--font-display); font-weight: 500; font-size: 13px; margin-bottom: 4px; }
+.card .body .coord { font-size: 11px; }
+.card .kind {
+  position: absolute; top: 8px; left: 8px; z-index: 1;
+  font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+  background: var(--bg); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 7px;
+}
+
+/* connection lines demo */
+.graph-demo { width: 100%; }
+.graph-demo svg { width: 100%; height: auto; display: block; }
+.graph-demo .node-lbl { font-family: var(--font-mono); font-size: 11px; fill: var(--ink); }
+.graph-demo .node-lbl.dim { fill: var(--ink-dim); }
+.graph-demo path.field { stroke: var(--ink); fill: none; opacity: 0.28; stroke-width: 0.7; }
+.graph-demo path.field.hot { stroke: var(--signal); opacity: 0.9; stroke-width: 1.2; }
+.graph-demo circle.pole { fill: var(--ink); }
+.graph-demo circle.pole.hot { fill: var(--signal); }
+
+/* summary panel */
+.summary {
+  border: 1px solid var(--line); border-left: 3px solid var(--signal);
+  border-radius: var(--radius); background: var(--bg);
+  padding: var(--space-2) var(--space-3); width: 100%;
+}
+.summary .eyebrow { margin-bottom: 6px; }
+.summary p { font-size: 13px; margin-bottom: 8px; }
+.summary .src { font-size: 11px; color: var(--ink-dim); }
+.summary .src b { color: var(--ink); font-weight: 500; }
+
+/* toast */
+.toast {
+  display: inline-flex; align-items: center; gap: 10px;
+  background: var(--ink); color: var(--bg);
+  border-radius: var(--radius); padding: 10px 16px; font-size: 13px;
+}
+.toast .glyph { color: var(--signal); }
+.toast.error .glyph { color: var(--signal); }
+
+/* toggle */
+.toggle { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13px; }
+.toggle .track {
+  width: 40px; height: 22px; border-radius: 11px;
+  border: 1px solid var(--ink-dim); position: relative;
+  transition: all var(--dur-fast) var(--ease);
+}
+.toggle .track::after {
+  content: ''; position: absolute; top: 3px; left: 3px;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--ink-dim);
+  transition: all var(--dur-fast) var(--ease);
+}
+.toggle input { position: absolute; opacity: 0; }
+.toggle input:checked + .track { border-color: var(--ink); background: var(--ink); }
+.toggle input:checked + .track::after { left: 21px; background: var(--bg); }
+
+/* empty state */
+.empty {
+  width: 100%; text-align: center; padding: var(--space-5) var(--space-3);
+  border: 1px dashed var(--line); border-radius: var(--radius);
+}
+.empty .glyph { font-size: 34px; color: var(--ink-dim); display: block; margin-bottom: 12px; }
+.empty h3 { margin-bottom: 4px; }
+.empty p { margin: 0 auto var(--space-2); font-size: 13px; color: var(--ink-dim); }
+
+/* do / don't */
+.dd { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin: var(--space-3) 0; }
+.dd > div { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-2); font-size: 13px; }
+.dd .do { border-top: 3px solid var(--ink); }
+.dd .dont { border-top: 3px solid var(--signal); }
+.dd b { font-family: var(--font-display); display: block; margin-bottom: 8px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
+.dd ul { list-style: none; }
+.dd li { padding: 4px 0; color: var(--ink-dim); }
+.dd li::before { content: '— '; }
+
+/* hero */
+.hero { margin-bottom: var(--space-5); }
+.hero .sub { font-size: 15px; max-width: 60ch; }
+.hero .meta-row { display: flex; gap: var(--space-3); margin-top: var(--space-3); flex-wrap: wrap; }
+
+code.tok {
+  background: var(--bg-sunken); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 1px 6px; font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  nav.toc { display: none; }
+  main { padding: var(--space-3); }
+  .dd { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+  html { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+<nav class="toc" aria-label="Contents">
+  <div class="logo"><span style="color:var(--signal)">✳</span> NEVER FORGET</div>
+  <a href="#s0"><b>00</b> Concept</a>
+  <a href="#s1"><b>01</b> Color & themes</a>
+  <a href="#s2"><b>02</b> Typography</a>
+  <a href="#s3"><b>03</b> Texture & iconography</a>
+  <a href="#s4"><b>04</b> Memory decay</a>
+  <a href="#s5"><b>05</b> Components</a>
+  <a href="#s6"><b>06</b> Connections view</a>
+  <a href="#s7"><b>07</b> Layout & spacing</a>
+  <a href="#s8"><b>08</b> Motion</a>
+  <a href="#s9"><b>09</b> Voice & copy</a>
+  <a href="#s10"><b>10</b> Accessibility</a>
+</nav>
+
+<main>
+
+<div class="themebar" role="group" aria-label="Theme switcher">
+  <span class="lbl">Theme</span>
+  <button data-set="klein" class="active">( klein )</button>
+  <button data-set="archive">( archive )</button>
+  <button data-set="coordinate">( coordinate )</button>
+</div>
+
+<div class="hero">
+  <div class="eyebrow">Design system · v1.0 · ( 2026.07 )</div>
+  <h1>NEVER<br>FORGET</h1>
+  <p class="sub">One searchable space for everything you've saved — videos, photos, notes — where ideas connect like field lines and nothing you cared about is allowed to dissolve.</p>
+  <div class="meta-row">
+    <span class="coord"><b>Grid</b> · 8px base</span>
+    <span class="coord"><b>Radius</b> · 2px</span>
+    <span class="coord"><b>Themes</b> · 3</span>
+    <span class="coord"><b>Signal</b> · #FF4D1F</span>
+  </div>
+</div>
+
+<hr class="axis">
+
+<!-- ============ 00 CONCEPT ============ -->
+<section id="s0">
+  <div class="eyebrow">( 00 )</div>
+  <h2>Concept</h2>
+  <p>Never Forget is an external memory. The visual language borrows from three sources: <b>engraving &amp; dither</b> (memory as something rendered in dots — resolvable, but fragile), <b>magnetic field lines</b> (ideas as poles that attract each other), and <b>the coordinate system</b> (every saved thing has a precise, findable address).</p>
+  <p class="dim">The aesthetic risk: dithering is not decoration here — it is a functional signal. Fidelity of an item's rendering encodes how recently you've touched it. See section 04.</p>
+  <p><b>Three laws:</b></p>
+  <p class="dim">1. Every item has coordinates — a date, a source, a place in the graph. Labels use the parenthesis notation <code class="tok">( 12.5 ) → ( 12.10 )</code>.<br>
+  2. One signal color for the whole product. Orange <code class="tok">#FF4D1F</code> means "attention lives here" — focus, new connections, the active pole. Never used for decoration.<br>
+  3. Two inks per theme. Like a riso print: background + foreground carry everything; the signal is the third pass, used sparingly.</p>
+</section>
+
+<!-- ============ 01 COLOR ============ -->
+<section id="s1">
+  <div class="eyebrow">( 01 )</div>
+  <h2>Color &amp; themes</h2>
+  <p>Three themes, each derived from one reference. Switch above to see this whole document reflow. All three share the signal pair — the orange axis from the Coordinate poster.</p>
+
+  <h3>Shared signal</h3>
+  <div class="swatch-grid">
+    <div class="swatch"><div class="chip" style="background:#FF4D1F"></div><div class="meta"><b>Signal</b><span>#FF4D1F · focus, new links, alerts</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#FFB03A"></div><div class="meta"><b>Signal soft</b><span>#FFB03A · gradient tail only</span></div></div>
+    <div class="swatch"><div class="chip" style="background:linear-gradient(90deg,#FFB03A,#FF4D1F,#FFB03A)"></div><div class="meta"><b>Axis gradient</b><span>dividers at key moments</span></div></div>
+  </div>
+
+  <h3>Theme 01 · Klein <span class="dim">(blue — default)</span></h3>
+  <p class="dim">From the engraved statue reference. Total-immersion International-Klein-Blue field with bone ink. Bold, devotional, unmistakable. Best as the brand/default theme.</p>
+  <div class="swatch-grid">
+    <div class="swatch"><div class="chip" style="background:#1400C8"></div><div class="meta"><b>Klein</b><span>#1400C8 · bg</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#2312D6"></div><div class="meta"><b>Klein raised</b><span>#2312D6 · panels</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#0E008F"></div><div class="meta"><b>Klein sunken</b><span>#0E008F · inputs, thumbs</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#EFEBD8"></div><div class="meta"><b>Bone</b><span>#EFEBD8 · ink</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#A8A0E8"></div><div class="meta"><b>Bone dim</b><span>#A8A0E8 · secondary text</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#4A3AE0"></div><div class="meta"><b>Line</b><span>#4A3AE0 · borders</span></div></div>
+  </div>
+
+  <h3>Theme 02 · Archive <span class="dim">(dark)</span></h3>
+  <p class="dim">From the stipple hands and dithered smoke. Warm near-black with parchment-white ink — a reading room after hours. Best for long sessions and video review.</p>
+  <div class="swatch-grid">
+    <div class="swatch"><div class="chip" style="background:#0B0B0A"></div><div class="meta"><b>Archive</b><span>#0B0B0A · bg</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#161614"></div><div class="meta"><b>Archive raised</b><span>#161614 · panels</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#050505"></div><div class="meta"><b>Archive sunken</b><span>#050505 · inputs, thumbs</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#E8E4D8"></div><div class="meta"><b>Parchment</b><span>#E8E4D8 · ink</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#7A776C"></div><div class="meta"><b>Parchment dim</b><span>#7A776C · secondary text</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#2A2A26"></div><div class="meta"><b>Line</b><span>#2A2A26 · borders</span></div></div>
+  </div>
+
+  <h3>Theme 03 · Coordinate <span class="dim">(light)</span></h3>
+  <p class="dim">From the Ewha poster. Ice-blue paper with near-black ink and visible halftone grid. Clinical, precise, daylight. Best for search-heavy and writing workflows.</p>
+  <div class="swatch-grid">
+    <div class="swatch"><div class="chip" style="background:#E9F0F2"></div><div class="meta"><b>Ice</b><span>#E9F0F2 · bg</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#F6FAFB"></div><div class="meta"><b>Ice raised</b><span>#F6FAFB · panels</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#DCE6E9"></div><div class="meta"><b>Ice sunken</b><span>#DCE6E9 · inputs, thumbs</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#101418"></div><div class="meta"><b>Carbon</b><span>#101418 · ink</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#66727A"></div><div class="meta"><b>Carbon dim</b><span>#66727A · secondary text</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#C6D3D8"></div><div class="meta"><b>Line</b><span>#C6D3D8 · borders</span></div></div>
+  </div>
+
+  <div class="dd">
+    <div class="do"><b>Do</b><ul>
+      <li>Use signal orange only for focus, new connections, and alerts</li>
+      <li>Keep every screen two-ink + signal — like a 3-pass riso print</li>
+      <li>Use sunken surfaces for anything that receives input</li>
+    </ul></div>
+    <div class="dont"><b>Don't</b><ul>
+      <li>Introduce green/red status colors — state is spoken in ink + glyph</li>
+      <li>Use signal orange for buttons that aren't the screen's one key action</li>
+      <li>Add shadows — depth comes from the three surface levels</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- ============ 02 TYPOGRAPHY ============ -->
+<section id="s2">
+  <div class="eyebrow">( 02 )</div>
+  <h2>Typography</h2>
+  <p>Two families. <b>Space Grotesk</b> is the voice — headlines, titles, anything that names things. <b>JetBrains Mono</b> is the instrument — body, labels, coordinates, data. Mono as the body face is intentional: this is a tool for someone who lives in text, and it makes every date, tag and path align like an index.</p>
+
+  <table class="spec">
+    <tr><th>Role</th><th>Face / weight</th><th>Size / line</th><th>Specimen</th></tr>
+    <tr><td class="coord">Display</td><td>Space Grotesk 700</td><td>72 / 1.0 · -0.02em</td><td class="type-demo-display" style="font-size:34px;font-weight:700;letter-spacing:-0.02em">Never forget</td></tr>
+    <tr><td class="coord">H2</td><td>Space Grotesk 700</td><td>26 / 1.2</td><td class="type-demo-display" style="font-size:26px;font-weight:700">Section title</td></tr>
+    <tr><td class="coord">H3 / card title</td><td>Space Grotesk 500</td><td>16 / 1.35</td><td class="type-demo-display" style="font-size:16px;font-weight:500">Item title goes here</td></tr>
+    <tr><td class="coord">Body</td><td>JetBrains Mono 400</td><td>14 / 1.65</td><td class="type-demo-mono" style="font-size:14px">The searchable body of your memory.</td></tr>
+    <tr><td class="coord">Caption / coord</td><td>JetBrains Mono 400</td><td>12 / 1.5</td><td class="type-demo-mono coord" style="font-size:12px">( 2026.07.27 ) · youtube · 14:22</td></tr>
+    <tr><td class="coord">Eyebrow</td><td>JetBrains Mono 400</td><td>11 / caps · +0.18em</td><td class="type-demo-mono" style="font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:var(--ink-dim)">Saved this week</td></tr>
+  </table>
+  <p class="dim">Fallback stack: <code class="tok">'Space Grotesk', system-ui, sans-serif</code> and <code class="tok">'JetBrains Mono', ui-monospace, monospace</code>. Never italicize the display face; italics belong to mono, for quoted extracts only.</p>
+</section>
+
+<!-- ============ 03 TEXTURE & ICONOGRAPHY ============ -->
+<section id="s3">
+  <div class="eyebrow">( 03 )</div>
+  <h2>Texture &amp; iconography</h2>
+  <p><b>Halftone field.</b> Every screen carries a 7%-opacity dot grid (0.8px dots, 14px pitch) — the paper the archive is printed on. It's ambient; content surfaces sit above it.</p>
+  <p><b>The node glyph ✳.</b> The system's mark — the asterisk sitting in the statue's palm. It's the logo, the loading indicator (it rotates), the "new connection" marker, and the bullet for anything the system inferred rather than you wrote.</p>
+  <p><b>Coordinate notation.</b> Metadata is set in parentheses with interpuncts: <code class="tok">( 2026.07.27 ) · instagram · reel</code>. Ranges use the arrow: <code class="tok">( 12.5 ) → ( 12.10 )</code>. This is the product's handwriting.</p>
+  <p><b>Icon rules.</b> Line icons only, 1.5px stroke, square terminals, drawn on the 8px grid. No filled icons except the ✳ node. Icons inherit ink color; they turn signal-orange only when marking something newly connected.</p>
+</section>
+
+<!-- ============ 04 MEMORY DECAY ============ -->
+<section id="s4">
+  <div class="eyebrow">( 04 )</div>
+  <h2>Memory decay <span class="dim">— the signature</span></h2>
+  <p>Items you haven't opened dissolve into dither. Three states, driven by time-since-last-touch. Opening, linking, or surfacing an item snaps it back to full fidelity with a 240ms "develop" animation. This makes forgetting <i>visible</i> — and the act of resurfacing feels like rescuing something.</p>
+  <div class="stage">
+    <span class="stage-label">Decay states — hover to inspect</span>
+    <div class="card-row">
+      <div class="card decay-0"><div class="thumb"><span class="kind">note</span>✳</div><div class="body"><b>Fresh · touched today</b><span class="coord">decay-0 · full fidelity</span></div></div>
+      <div class="card decay-1"><div class="thumb"><span class="kind">video</span>✳</div><div class="body"><b>Fading · 2+ weeks</b><span class="coord">decay-1 · 45% dither</span></div></div>
+      <div class="card decay-2"><div class="thumb"><span class="kind">photo</span>✳</div><div class="body"><b>Dissolving · 2+ months</b><span class="coord">decay-2 · 80% dither</span></div></div>
+    </div>
+  </div>
+  <p class="dim">Implementation: a dot-mask overlay (<code class="tok">radial-gradient</code> of bg-colored dots) whose opacity and pitch step up per state. Decay never hides text — titles and coordinates stay at full contrast. A weekly "Dissolving" shelf surfaces decay-2 items: <i>"12 ideas are fading. Look at them to keep them."</i></p>
+</section>
+
+<!-- ============ 05 COMPONENTS ============ -->
+<section id="s5">
+  <div class="eyebrow">( 05 )</div>
+  <h2>Components</h2>
+
+  <div class="stage">
+    <span class="stage-label">Buttons</span>
+    <button class="btn btn-primary">Save to memory</button>
+    <button class="btn btn-secondary">Open source</button>
+    <button class="btn btn-ghost">Dismiss</button>
+    <button class="btn btn-signal">✳ Connect</button>
+    <button class="btn btn-primary" disabled>Save to memory</button>
+  </div>
+  <p class="dim">Primary inverts on hover (ink ↔ bg swap — the riso overprint feel). The signal button exists once per screen at most, reserved for creating a connection.</p>
+
+  <div class="stage col">
+    <span class="stage-label">Command bar — the front door. ⌘K from anywhere.</span>
+    <div class="cmdbar">
+      <span class="glyph">✳</span>
+      <input placeholder="Find anything — 'that video about spaced repetition'…" aria-label="Search your memory">
+      <kbd>⌘K</kbd>
+    </div>
+  </div>
+
+  <div class="stage">
+    <span class="stage-label">Inputs & controls</span>
+    <input class="input" placeholder="Add a note…" aria-label="Add a note">
+    <label class="toggle"><input type="checkbox" checked><span class="track"></span>Auto-summarize saves</label>
+  </div>
+
+  <div class="stage">
+    <span class="stage-label">Tags — coordinate style, click to filter</span>
+    <span class="tag on">go</span>
+    <span class="tag">distributed-systems</span>
+    <span class="tag">design</span>
+    <span class="tag">recipes</span>
+    <span class="tag">2026.07</span>
+  </div>
+
+  <div class="stage col">
+    <span class="stage-label">Item cards — kind badge, decay state, coordinates</span>
+    <div class="card-row">
+      <div class="card decay-0"><div class="thumb"><span class="kind">video</span>▶</div><div class="body"><b>Raft explained in 12 minutes</b><span class="coord">( 2026.07.25 ) · youtube · 12:04</span></div></div>
+      <div class="card decay-0"><div class="thumb"><span class="kind">note</span>≡</div><div class="body"><b>Job aggregator: adapter cascade</b><span class="coord">( 2026.07.20 ) · obsidian</span></div></div>
+      <div class="card decay-1"><div class="thumb"><span class="kind">photo</span>◻</div><div class="body"><b>Whiteboard — auth flow sketch</b><span class="coord">( 2026.06.30 ) · camera roll</span></div></div>
+    </div>
+  </div>
+
+  <div class="stage col">
+    <span class="stage-label">Summary panel — AI output is always marked with ✳ and cites its sources</span>
+    <div class="summary">
+      <div class="eyebrow">Summary · generated</div>
+      <p>Three of your saves this month circle the same idea: content-addressable storage as a dedup layer. The Raft video, your adapter-cascade note, and the IPFS thread all touch it.</p>
+      <span class="src">From <b>3 items</b> · ( 2026.07.02 ) → ( 2026.07.25 )</span>
+    </div>
+  </div>
+
+  <div class="stage">
+    <span class="stage-label">Toasts — verb matches the action that triggered them</span>
+    <span class="toast"><span class="glyph">✳</span>Saved · filed under ( design )</span>
+    <span class="toast"><span class="glyph">⚠</span>Import failed — the link needs login. Open it and re-share.</span>
+  </div>
+
+  <div class="stage col">
+    <span class="stage-label">Empty state — an invitation, not a mood</span>
+    <div class="empty">
+      <span class="glyph">✳</span>
+      <h3>Nothing here yet</h3>
+      <p>Share a link, drop a screenshot, or paste a note. It becomes searchable the moment it lands.</p>
+      <button class="btn btn-primary">Save your first item</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 CONNECTIONS ============ -->
+<section id="s6">
+  <div class="eyebrow">( 06 )</div>
+  <h2>Connections view</h2>
+  <p>The graph is drawn as a <b>magnetic field</b>, not a hairball. Two selected items become poles; related items sit along the field lines between them, positioned by relevance. The active line — the connection you're inspecting or creating — renders in signal orange.</p>
+  <div class="stage col">
+    <span class="stage-label">Field-line rendering</span>
+    <div class="graph-demo">
+      <svg viewBox="0 0 720 260" role="img" aria-label="Two idea nodes connected by curved field lines, one highlighted in orange">
+        <g>
+          <path class="field" d="M180,130 C 260,10 460,10 540,130"/>
+          <path class="field" d="M180,130 C 270,50 450,50 540,130"/>
+          <path class="field hot" d="M180,130 C 290,88 430,88 540,130"/>
+          <path class="field" d="M180,130 C 290,172 430,172 540,130"/>
+          <path class="field" d="M180,130 C 270,210 450,210 540,130"/>
+          <path class="field" d="M180,130 C 260,250 460,250 540,130"/>
+          <path class="field" d="M180,130 C 100,40 40,80 20,60"/>
+          <path class="field" d="M180,130 C 100,220 40,180 20,200"/>
+          <path class="field" d="M540,130 C 620,40 680,80 700,60"/>
+          <path class="field" d="M540,130 C 620,220 680,180 700,200"/>
+          <circle class="pole hot" cx="180" cy="130" r="7"/>
+          <circle class="pole" cx="540" cy="130" r="7"/>
+          <circle class="pole" cx="360" cy="94" r="4" fill="var(--signal)"/>
+          <text class="node-lbl" x="180" y="160" text-anchor="middle">( raft video )</text>
+          <text class="node-lbl" x="540" y="160" text-anchor="middle">( adapter note )</text>
+          <text class="node-lbl dim" x="360" y="78" text-anchor="middle">consensus ✳</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <p class="dim">Interaction rules: hover a line to see <i>why</i> two items connect (shared entities, quoted text, your own tag). Double-click empty space between poles to pin a note at that point — a thought that belongs to the relationship, not to either item.</p>
+</section>
+
+<!-- ============ 07 LAYOUT ============ -->
+<section id="s7">
+  <div class="eyebrow">( 07 )</div>
+  <h2>Layout &amp; spacing</h2>
+  <p>8px base grid; spacing steps <code class="tok">8 · 16 · 24 · 40 · 64 · 104</code>. Radius is 2px everywhere — this is print, not glass. Depth uses three surface levels (sunken / base / raised) instead of shadows.</p>
+  <p>App shell: a 232px index rail (collapsible to 56px of glyphs), a fluid content column capped at 980px for reading, and a right inspector panel (360px) that slides in for the selected item. On mobile the rail becomes a bottom bar: <b>Search · Saves · Graph · Add</b>.</p>
+  <p class="dim">The orange axis divider is a structural element, used at most once per screen — it marks the seam between "yours" and "generated" (e.g. between your notes and the AI summary), echoing the poster's vertical beam.</p>
+</section>
+
+<!-- ============ 08 MOTION ============ -->
+<section id="s8">
+  <div class="eyebrow">( 08 )</div>
+  <h2>Motion</h2>
+  <p>Two durations only: <code class="tok">120ms</code> for state (hover, toggle, focus) and <code class="tok">240ms</code> for space (panels, theme change, the decay "develop"). Easing is <code class="tok">cubic-bezier(.2,.8,.2,1)</code> everywhere.</p>
+  <p class="dim">Three orchestrated moments, nothing else: (1) <b>Develop</b> — a decayed item resolving from dots to full image on open. (2) <b>Attract</b> — field lines drawing themselves when a connection is made, ~400ms stroke-dash reveal. (3) <b>Rotate</b> — the ✳ glyph spinning slowly while search or summarization runs. All disabled under <code class="tok">prefers-reduced-motion</code>.</p>
+</section>
+
+<!-- ============ 09 VOICE ============ -->
+<section id="s9">
+  <div class="eyebrow">( 09 )</div>
+  <h2>Voice &amp; copy</h2>
+  <p>The product speaks like a careful archivist: plain verbs, sentence case, specific counts. It never says "oops", never exclaims, and always says what happens next.</p>
+  <div class="dd">
+    <div class="do"><b>Do</b><ul>
+      <li>"Saved · filed under ( design )"</li>
+      <li>"12 ideas are fading. Look at them to keep them."</li>
+      <li>"Import failed — the link needs login. Open it and re-share."</li>
+    </ul></div>
+    <div class="dont"><b>Don't</b><ul>
+      <li>"Oops! Something went wrong 😅"</li>
+      <li>"Your second brain is supercharged!"</li>
+      <li>"Submit" / "OK" / "Error 403"</li>
+    </ul></div>
+  </div>
+  <p class="dim">Anything generated by the system is prefixed ✳ and cites its sources with coordinates. The user's own words are never marked.</p>
+</section>
+
+<!-- ============ 10 ACCESSIBILITY ============ -->
+<section id="s10">
+  <div class="eyebrow">( 10 )</div>
+  <h2>Accessibility</h2>
+  <p>Contrast: all ink-on-bg pairs meet WCAG AA for body text (Klein bone/blue ≈ 8.9:1, Archive ≈ 13.9:1, Coordinate ≈ 15.4:1). Dim text is reserved for metadata ≥12px and stays above 4.5:1. Signal orange is never the only carrier of meaning — it always pairs with the ✳ glyph or a label.</p>
+  <p class="dim">Focus is a 2px outline in the focus token (bone on Klein, orange elsewhere). Full keyboard model: ⌘K search, arrow-navigable card grids, <code class="tok">Enter</code> opens, <code class="tok">C</code> starts a connection from the selected item. Decay states carry <code class="tok">aria-label</code>s ("last opened 6 weeks ago") so the metaphor is never visual-only.</p>
+  <hr class="axis">
+  <p class="coord">NEVER FORGET · design system v1.0 · ( 2026.07.27 ) · themes: klein / archive / coordinate · ✳</p>
+</section>
+
+</main>
+</div>
+
+<script>
+const buttons = document.querySelectorAll('.themebar button');
+buttons.forEach(b => b.addEventListener('click', () => {
+  document.documentElement.setAttribute('data-theme', b.dataset.set);
+  buttons.forEach(x => x.classList.toggle('active', x === b));
+}));
+</script>
+</body>
+</html>

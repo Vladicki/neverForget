@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+dockerfile/.env
+*.log
+.DS_Store
+.firecrawl/
+data/
+server/eval/checkpoint.json
+server/eval/report.json

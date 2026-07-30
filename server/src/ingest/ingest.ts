@@ -67,10 +67,16 @@ export async function prepareIngestChunksAndExtraction(item: IngestItem, opts: {
     : opts.extractor
       ? await opts.extractor({ fallbackText, chunks: filteredRaw })
       : await extractItem({ title: item.title, kind: item.kind, sourceUrl: item.source_url, chunks: filteredRaw, sensitive: item.sensitive });
-  const chunks = [...buildExtractionChunks(extraction), ...filteredRaw];
+  const extractionChunks = buildExtractionChunks(extraction);
+  const structuredOnly = item.kind === "link";
+  const chunks = structuredOnly ? extractionChunks : [...extractionChunks, ...filteredRaw];
   return {
     chunks: chunks.length ? chunks : baseRaw,
-    metadata: { ...(item.metadata ?? {}), extraction },
+    metadata: {
+      ...(item.metadata ?? {}),
+      extraction,
+      ...(structuredOnly ? { raw_capture: { chunks: filteredRaw, original_chunks: baseRaw.length } } : {}),
+    },
     graphExtraction: item.sensitive ? { ...extraction, entities: [], relationships: [] } : extraction,
   };
 }

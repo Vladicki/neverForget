@@ -1,0 +1,55 @@
+name: neverforget-dev
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: nf-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devpassword}
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    container_name: nf-qdrant
+    restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:-devkey}
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrantdata:/qdrant/storage
+
+  garage:
+    image: dxflrs/garage:v1.0.1
+    container_name: nf-garage
+    restart: unless-stopped
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-0000000000000000000000000000000000000000000000000000000000000000}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:-devadmintoken}
+    ports:
+      - "3900:3900"  # S3 API
+      - "3902:3902"  # S3 web
+      - "3903:3903"  # admin
+    volumes:
+      - garagemeta:/mnt/garage/meta
+      - garagedata:/mnt/garage/data
+      - ./garage.toml:/etc/garage.toml:ro
+
+volumes:
+  pgdata:      # target ~20GB
+  qdrantdata:  # target ~20GB
+  garagemeta:
+  garagedata:  # target ~30GB

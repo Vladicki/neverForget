@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="klein">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Never Forget — Find anything</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
+</head>
+
+<body>
+
+  <header>
+    <div class="logo"><span class="glyph">✳</span> NEVER FORGET</div>
+    <nav class="nav" aria-label="Sections" style="margin-left:24px">
+      <a href="/index.html" class="active">search</a>
+      <a href="/workspace.html">workspace</a>
+      <a href="/collections.html">ideas</a>
+    </nav>
+    <div class="themebar" role="group" aria-label="Theme" style="margin-left:auto">
+      <button data-set="klein" class="active">( klein )</button>
+      <button data-set="archive">( archive )</button>
+      <button data-set="coordinate">( coordinate )</button>
+    </div>
+  </header>
+
+  <main>
+    <h1 class="wordmark">Search Your Ideas</h1>
+    <p class="tagline">everything you saved · one memory</p>
+
+    <div class="creation">
+      <svg class="field-lines" viewBox="0 0 760 200" aria-hidden="true">
+        <path d="M20,100 C 200,20 560,20 740,100" />
+        <path d="M20,100 C 210,55 550,55 740,100" />
+        <path class="hot" d="M20,100 C 220,86 540,86 740,100" />
+        <path d="M20,100 C 210,145 550,145 740,100" />
+        <path d="M20,100 C 200,180 560,180 740,100" />
+      </svg>
+
+      <div class="search-col">
+        <div class="spark" aria-hidden="true">✳</div>
+        <div class="cmdbar">
+          <label for="q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search your
+            memory</label>
+          <input id="q" placeholder="'that video about spaced repetition'…" autocomplete="off" autofocus>
+          <kbd>⌘K</kbd>
+        </div>
+        <div class="tags">
+          <button class="tag">saved this week</button>
+          <button class="tag">videos</button>
+          <button class="tag">notes</button>
+          <button class="tag">dissolving</button>
+        </div>
+        <a class="add-connectors" href="/connectors.html">＋ add connectors</a>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span><b>2,481</b> items indexed</span>
+    <span>( 2026.07.27 ) · last save <b>14 min ago</b></span>
+    <span><b>12</b> ideas dissolving · <span style="color:var(--signal)">✳</span></span>
+  </footer>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+
+</html>

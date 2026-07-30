@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="klein">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Never Forget — Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body class="workspace-page tool-select">
+<header class="topbar ws-topbar">
+  <a class="logo" href="/index.html"><span class="glyph">✳</span> NEVER FORGET</a>
+  <span class="ws-tab" id="workspace-tab">✳ workspace 01</span>
+  <div class="cmd-hint" id="cmd-hint" role="button" tabindex="0">
+    <span class="glyph">✳</span> import an idea to the canvas… <kbd>⌘K</kbd>
+  </div>
+  <nav class="nav" aria-label="Sections">
+    <a href="/index.html">ideas</a>
+    <a href="/workspace.html" class="active workspace-active">workspace</a>
+    <a href="/collections.html">collections</a>
+  </nav>
+  <div class="top-actions">
+    <select id="workspace-select" class="ws-select" aria-label="Workspace"></select>
+    <button class="chipbtn" id="new-workspace"><span class="glyph">＋</span> new</button>
+    <button class="chipbtn" id="rename-workspace"><span class="glyph">✎</span> rename</button>
+    <button class="chipbtn" id="delete-workspace"><span class="glyph">×</span> delete</button>
+    <button class="chipbtn" id="settings-btn"><span class="glyph">⚙</span> shortcuts</button>
+    <div class="theme-compact">
+      <button id="theme-btn" aria-expanded="false" aria-controls="theme-menu" aria-label="Theme">
+        <span class="swatch-dot" id="theme-dot"></span>
+        <span id="theme-name">klein</span>
+        <span aria-hidden="true">▾</span>
+      </button>
+      <div class="theme-menu" id="theme-menu" role="menu"></div>
+    </div>
+  </div>
+</header>
+
+<div class="stagewrap">
+  <section id="viewport" class="tool-select" aria-label="Workspace canvas">
+    <div id="world">
+      <svg id="draw-layer" aria-hidden="true">
+        <defs>
+          <marker id="arrow-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z"></path>
+          </marker>
+        </defs>
+      </svg>
+      <div id="node-layer"></div>
+    </div>
+  </section>
+
+  <div class="toolrail" id="toolrail" role="toolbar" aria-label="Canvas tools">
+    <button data-tool="select" class="on" title="Select">➤<span class="kbd" data-kbd="select">v</span></button>
+    <button data-tool="hand" title="Pan">✋<span class="kbd" data-kbd="hand">h</span></button>
+    <div class="sep"></div>
+    <button data-tool="rect" title="Rectangle">▭<span class="kbd" data-kbd="rect">r</span></button>
+    <button data-tool="ellipse" title="Ellipse">◯<span class="kbd" data-kbd="ellipse">o</span></button>
+    <button data-tool="line" title="Line">╱<span class="kbd" data-kbd="line">l</span></button>
+    <button data-tool="arrow" title="Arrow">↗<span class="kbd" data-kbd="arrow">a</span></button>
+    <button data-tool="text" title="Text">T<span class="kbd" data-kbd="text">t</span></button>
+    <div class="sep"></div>
+    <button class="import-b" id="import-btn" title="Import idea">✳<span class="kbd" data-kbd="import">k</span></button>
+  </div>
+
+  <div class="zoomhud">
+    <button id="z-out" title="Zoom out">−</button>
+    <span class="pct" id="z-pct">100%</span>
+    <button id="z-in" title="Zoom in">＋</button>
+    <button id="z-fit" title="Fit content">⌂</button>
+  </div>
+
+  <div class="canvas-hint" id="workspace-meta"><span class="g">✳</span> loading canvas…</div>
+
+  <div class="import-pop" id="import-pop" role="dialog" aria-label="Import idea">
+    <div class="ip-in"><span class="glyph">✳</span><input id="import-in" placeholder="search your memory — videos, notes, links…" autocomplete="off"></div>
+    <div class="ip-results" id="ip-results"></div>
+  </div>
+
+  <div class="settings" id="settings" role="dialog" aria-label="Shortcut settings">
+    <div class="s-title"><span class="g">✳</span> shortcuts — yours to remap <button id="settings-x">×</button></div>
+    <div id="settings-rows"></div>
+    <div class="foot">click a key, press a new one · saved to workspace settings</div>
+  </div>
+
+  <div class="toast" id="toast"><span class="g">✳</span><span id="toast-msg"></span></div>
+</div>
+
+<script type="module" src="/src/workspace.ts"></script>
+</body>
+</html>

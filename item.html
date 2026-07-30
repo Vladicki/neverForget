@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="klein">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Never Forget — Idea</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body class="item-page">
+
+<header class="topbar">
+  <a class="logo" href="/index.html"><span class="glyph">✳</span> NEVER FORGET</a>
+  <div class="cmdbar">
+    <span class="glyph">✳</span>
+    <input id="q" placeholder="Find anything…" autocomplete="off" aria-label="Search your memory">
+    <kbd>⌘K</kbd>
+  </div>
+  <nav class="nav" aria-label="Sections">
+    <a href="/index.html">search</a>
+    <a href="/workspace.html">workspace</a>
+    <a href="/collections.html">ideas</a>
+  </nav>
+  <div class="theme-compact">
+    <button id="theme-btn" aria-expanded="false" aria-controls="theme-menu" aria-label="Theme">
+      <span class="swatch-dot" id="theme-dot"></span>
+      <span id="theme-name">klein</span>
+      <span aria-hidden="true">▾</span>
+    </button>
+    <div class="theme-menu" id="theme-menu" role="menu"></div>
+  </div>
+</header>
+
+<div class="page">
+  <div class="content">
+    <div class="crumb">
+      <a href="/collections.html">← ideas</a> <span>/</span>
+      <span class="kind-badge" id="crumb-kind">idea</span>
+      <button class="chipbtn" id="copy-link" style="margin-left:auto" title="Copy link to the original source">⧉ copy link</button>
+    </div>
+
+    <div class="title-row">
+      <h1 class="item-title" id="item-title">…</h1>
+      <div class="vsearch" id="vsearch" hidden>
+        <button class="chipbtn" id="vsearch-btn" aria-expanded="false" aria-controls="vsearch-pop">
+          <span class="glyph">✳</span> search in video
+        </button>
+        <div class="vsearch-pop" id="vsearch-pop" role="dialog" aria-label="Search inside this video">
+          <input id="vsearch-input" placeholder="word or phrase…" autocomplete="off">
+          <div class="vresults" id="vresults">
+            <div class="vempty">Type to search the transcript — results jump to their timestamp.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="item-coord" id="item-coord"></div>
+
+    <!-- one container; the renderer fills it per kind -->
+    <div id="kind-slot"></div>
+  </div>
+
+  <aside class="inspector">
+    <div class="iblock">
+      <button class="btn btn-signal" id="ws-btn">＋ Add to workspace</button>
+      <button class="btn btn-secondary">✳ Connect</button>
+      <a class="btn btn-ghost" id="open-src" href="#" target="_blank" rel="noopener">Open source ↗</a>
+    </div>
+
+    <div class="iblock">
+      <div class="insp-label"><span>Data</span><span class="coordinate" id="m-month"></span></div>
+      <dl class="meta">
+        <div><dt>Kind</dt><dd id="m-kind"><b>—</b></dd></div>
+        <div><dt>Saved</dt><dd id="m-saved">—</dd></div>
+        <div><dt>Source</dt><dd id="m-src">—</dd></div>
+        <div><dt>Via</dt><dd id="m-via">—</dd></div>
+        <div><dt>Size</dt><dd id="m-size">—</dd></div>
+      </dl>
+      <p class="decay-note" style="margin-top:10px"><span class="glyph">✳</span> Fresh — this idea is at full fidelity.</p>
+    </div>
+
+    <div class="iblock">
+      <div class="insp-label"><span>Description</span><span class="coordinate">yours</span></div>
+      <textarea class="desc" id="desc" placeholder="Why did you save this?"></textarea>
+    </div>
+
+    <div class="iblock">
+      <div class="insp-label"><span>Tags</span></div>
+      <div class="tagrow" id="tagrow">
+        <button class="tag add">+ add</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- link preview modal -->
+<div class="preview-modal" id="preview-modal" aria-hidden="true">
+  <div class="preview-frame" role="dialog" aria-label="Link preview">
+    <div class="bar">
+      <span class="glyph">✳</span>
+      <span class="url" id="preview-url"></span>
+      <button class="chipbtn" id="preview-newtab">open in new tab ↗</button>
+      <button class="chipbtn" id="preview-close">esc · close</button>
+    </div>
+    <iframe id="preview-iframe" title="Page preview" sandbox="allow-scripts allow-same-origin"></iframe>
+  </div>
+</div>
+
+<script type="module" src="/src/item.ts"></script>
+</body>
+</html>

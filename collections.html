@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="klein">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Never Forget — Ideas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body class="collections-page">
+
+<header class="topbar">
+  <a class="logo" href="/index.html"><span class="glyph">✳</span> NEVER FORGET</a>
+  <div class="cmdbar">
+    <span class="glyph">✳</span>
+    <input id="q" placeholder="Find anything…" autocomplete="off" aria-label="Search your memory">
+    <kbd>⌘K</kbd>
+  </div>
+  <nav class="nav" aria-label="Sections">
+    <a href="/index.html">search</a>
+    <a href="/workspace.html">workspace</a>
+    <a href="/collections.html" class="active">ideas</a>
+  </nav>
+  <div class="theme-compact">
+    <button id="theme-btn" aria-expanded="false" aria-controls="theme-menu" aria-label="Theme">
+      <span class="swatch-dot" id="theme-dot"></span>
+      <span id="theme-name">klein</span>
+      <span aria-hidden="true">▾</span>
+    </button>
+    <div class="theme-menu" id="theme-menu" role="menu"></div>
+  </div>
+</header>
+
+<main class="collections">
+  <!-- index: collections (groups) on the left, loose raw ideas on the right -->
+  <section id="coll-index">
+    <div class="coll-head">
+      <h1>Ideas</h1>
+      <p class="sub">Everything you saved. <b id="coll-total">0</b> collections · <b id="raw-total">0</b> loose ideas.</p>
+    </div>
+    <div class="ideas-layout">
+      <div class="ideas-col">
+        <div class="ideas-col-head"><h2>Collections</h2><span class="cat-note">groups of ideas you keep close</span></div>
+        <div class="coll-grid" id="coll-grid"></div>
+      </div>
+      <div class="ideas-col raw">
+        <div class="ideas-col-head"><h2>Raw ideas</h2><span class="cat-note">not filed into a collection yet</span></div>
+        <div class="cv-grid" id="raw-grid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- detail: ideas inside one collection -->
+  <section id="coll-detail" hidden>
+    <div class="crumb">
+      <a href="#" id="coll-back">← collections</a> <span>/</span>
+      <span class="kind-badge">collection</span>
+    </div>
+    <h1 class="detail-title" id="detail-title"></h1>
+    <p class="detail-coord"><b id="detail-count">0</b> ideas · <span id="detail-when"></span></p>
+    <div class="fill-bar">
+      <input id="fill-tag" placeholder="fill by tag, e.g. distributed-systems" autocomplete="off">
+      <button id="fill-btn" type="button">fill by tag</button>
+    </div>
+    <div class="cv-grid" id="detail-grid"></div>
+  </section>
+</main>
+
+<script type="module" src="/src/collections.ts"></script>
+</body>
+</html>

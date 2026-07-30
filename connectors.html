@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="klein">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Never Forget — Connectors</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body class="collections-page">
+
+<header class="topbar">
+  <a class="logo" href="/index.html"><span class="glyph">✳</span> NEVER FORGET</a>
+  <nav class="nav" aria-label="Sections" style="margin-left:24px">
+    <a href="/index.html">search</a>
+    <a href="/workspace.html">workspace</a>
+    <a href="/collections.html">ideas</a>
+  </nav>
+  <div class="theme-compact" style="margin-left:auto">
+    <button id="theme-btn" aria-expanded="false" aria-controls="theme-menu" aria-label="Theme">
+      <span class="swatch-dot" id="theme-dot"></span>
+      <span id="theme-name">klein</span>
+      <span aria-hidden="true">▾</span>
+    </button>
+    <div class="theme-menu" id="theme-menu" role="menu"></div>
+  </div>
+</header>
+
+<main class="connectors">
+  <div class="crumb"><a href="/index.html">← search</a> <span>/</span> <span class="kind-badge">connectors</span></div>
+  <div class="coll-head">
+    <h1>Connectors</h1>
+    <p class="sub">Open or sync what you already saved elsewhere. Notes pass a <b>sensitivity check</b> before anything is embedded — bank, card, keys and passwords are never stored.</p>
+  </div>
+
+  <div class="conn-layout">
+    <div id="connector-cats"></div>
+
+    <aside class="capture" aria-label="Quick capture">
+      <div class="capture-head">
+        <h2><span class="glyph">✳</span> Drop a note</h2>
+        <span class="cat-note">Paste anything. Blank lines and bullets split it into separate ideas — private info is scanned out before saving.</span>
+      </div>
+      <div class="capture-panel">
+        <textarea id="capture-text" placeholder="sauna idea for the cabin&#10;&#10;- networking for a scout&#10;- granola ai meeting?&#10;&#10;that essay about spaced repetition…" rows="6"></textarea>
+        <div class="capture-actions">
+          <span class="capture-status" id="capture-status" aria-live="polite"></span>
+          <button class="cbtn signal" id="capture-save">save ideas ✳</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- sensitivity check modal (Notes sources) -->
+<div class="sens-modal" id="sens-modal" aria-hidden="true">
+  <div class="sens-frame" role="dialog" aria-label="Sensitivity check" aria-modal="true">
+    <div class="sens-head">
+      <span class="glyph">✳</span> Sensitivity check — <span id="sens-source">…</span>
+    </div>
+    <div class="sens-body" id="sens-body"></div>
+    <div class="sens-actions">
+      <button class="cbtn ghost" id="sens-cancel">cancel</button>
+      <button class="cbtn signal" id="sens-approve">✳ Embed approved</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/src/connectors.ts"></script>
+</body>
+</html>
