@@ -56,17 +56,22 @@ const scrapeWebMock = mock(async () => ({
   provider: "firecrawl" as const,
 }));
 
-mock.module("./src/search/hybrid.ts", () => ({ search: searchMock }));
-mock.module("./src/ingest/ingest.ts", () => ({ ingestItem: ingestMock }));
-mock.module("./src/ingest/fetch.ts", () => ({ fetchAsMarkdown: fetchMock }));
-mock.module("./src/items/get.ts", () => ({ getItem: getItemMock }));
-mock.module("./src/harness/firecrawl.ts", () => ({
-  hasFirecrawlConfig: hasFirecrawlConfigMock,
-  searchWeb: searchWebMock,
-  scrapeWeb: scrapeWebMock,
-}));
+async function installDeps() {
+  const { setHarnessInstrumentDepsForTest } = await import("./src/harness/instruments.ts");
+  setHarnessInstrumentDepsForTest({
+    search: searchMock as any,
+    ingestItem: ingestMock as any,
+    fetchAsMarkdown: fetchMock as any,
+    getItem: getItemMock as any,
+    hasFirecrawlConfig: hasFirecrawlConfigMock,
+    searchWeb: searchWebMock,
+    scrapeWeb: scrapeWebMock,
+  });
+}
 
-afterEach(() => {
+afterEach(async () => {
+  const { setHarnessInstrumentDepsForTest } = await import("./src/harness/instruments.ts");
+  setHarnessInstrumentDepsForTest({});
   searchMock.mockClear();
   ingestMock.mockClear();
   fetchMock.mockClear();
@@ -78,6 +83,7 @@ afterEach(() => {
 });
 
 test("rejects unknown harness instrument", async () => {
+  await installDeps();
   const { execHarnessInstrument } = await import("./src/harness/instruments.ts");
   const result = await execHarnessInstrument("missing", {}, new Set());
 
@@ -86,6 +92,7 @@ test("rejects unknown harness instrument", async () => {
 });
 
 test("read_memory searches with allow-listed filters and tracks retrieved chunk ids", async () => {
+  await installDeps();
   const { execHarnessInstrument } = await import("./src/harness/instruments.ts");
   const retrieved = new Set<string>();
 
@@ -108,6 +115,7 @@ test("read_memory searches with allow-listed filters and tracks retrieved chunk 
 });
 
 test("read_memory ignores hallucinated filters", async () => {
+  await installDeps();
   const { execHarnessInstrument } = await import("./src/harness/instruments.ts");
 
   await execHarnessInstrument("read_memory", { query: "raft", kind: "bad", connector: "bad" }, new Set());
@@ -122,6 +130,7 @@ test("read_memory ignores hallucinated filters", async () => {
 });
 
 test("write_memory ingests text note with harness metadata", async () => {
+  await installDeps();
   const { execHarnessInstrument } = await import("./src/harness/instruments.ts");
 
   const result = await execHarnessInstrument(
@@ -144,6 +153,7 @@ test("write_memory ingests text note with harness metadata", async () => {
 });
 
 test("write_memory ingests link when source_url is present", async () => {
+  await installDeps();
   const { execHarnessInstrument } = await import("./src/harness/instruments.ts");
 
   await execHarnessInstrument(
@@ -157,6 +167,7 @@ test("write_memory ingests link when source_url is present", async () => {
 });
 
 test("web_search fetches URL inputs through fetchAsMarkdown", async () => {
+  await installDeps();
   const { execHarnessInstrument } = await import("./src/harness/instruments.ts");
 
   const result = await execHarnessInstrument("web_search", { query_or_url: "https://example.com" }, new Set());
@@ -167,6 +178,7 @@ test("web_search fetches URL inputs through fetchAsMarkdown", async () => {
 });
 
 test("web_search returns unconfigured for query inputs when Firecrawl is missing", async () => {
+  await installDeps();
   const { execHarnessInstrument } = await import("./src/harness/instruments.ts");
 
   const result = await execHarnessInstrument("web_search", { query_or_url: "best raft articles" }, new Set());
@@ -177,6 +189,7 @@ test("web_search returns unconfigured for query inputs when Firecrawl is missing
 });
 
 test("web_search returns Firecrawl query results when configured", async () => {
+  await installDeps();
   hasFirecrawlConfigMock.mockImplementation(() => true);
   const { execHarnessInstrument } = await import("./src/harness/instruments.ts");
 
@@ -192,6 +205,7 @@ test("web_search returns Firecrawl query results when configured", async () => {
 });
 
 test("web_search scrapes URL inputs through Firecrawl when configured", async () => {
+  await installDeps();
   hasFirecrawlConfigMock.mockImplementation(() => true);
   const { execHarnessInstrument } = await import("./src/harness/instruments.ts");
 
@@ -204,6 +218,7 @@ test("web_search scrapes URL inputs through Firecrawl when configured", async ()
 });
 
 test("get_item reads a saved item and tracks returned chunk ids", async () => {
+  await installDeps();
   const { execHarnessInstrument } = await import("./src/harness/instruments.ts");
   const retrieved = new Set<string>();
 

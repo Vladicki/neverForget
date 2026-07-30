@@ -29,15 +29,9 @@ const fetchAsMarkdownMock = mock(async () => ({
   blocked: false,
 }));
 
-mock.module("./src/harness/runner.ts", () => ({ runHarness: fakeRunHarness }));
-mock.module("./src/ingest/ingest.ts", () => ({ ingestItem: ingestMock }));
-mock.module("./src/harness/firecrawl.ts", () => ({
-  hasFirecrawlConfig: hasFirecrawlConfigMock,
-  scrapeWeb: scrapeWebMock,
-}));
-mock.module("./src/ingest/fetch.ts", () => ({ fetchAsMarkdown: fetchAsMarkdownMock }));
-
-afterEach(() => {
+afterEach(async () => {
+  const { setHarnessRouteDepsForTest } = await import("./src/harness/route.ts");
+  setHarnessRouteDepsForTest({});
   ingestMock.mockClear();
   hasFirecrawlConfigMock.mockClear();
   scrapeWebMock.mockClear();
@@ -46,7 +40,8 @@ afterEach(() => {
 });
 
 test("handleHarnessRun requires query", async () => {
-  const { handleHarnessRun } = await import("./src/harness/route.ts");
+  const { handleHarnessRun, setHarnessRouteDepsForTest } = await import("./src/harness/route.ts");
+  setHarnessRouteDepsForTest({ runHarness: fakeRunHarness });
 
   const res = await handleHarnessRun(new Request("http://local/v1/harness/run", { method: "POST", body: "{}" }));
 
@@ -55,7 +50,8 @@ test("handleHarnessRun requires query", async () => {
 });
 
 test("handleHarnessRun streams SSE events", async () => {
-  const { handleHarnessRun } = await import("./src/harness/route.ts");
+  const { handleHarnessRun, setHarnessRouteDepsForTest } = await import("./src/harness/route.ts");
+  setHarnessRouteDepsForTest({ runHarness: fakeRunHarness });
 
   const res = await handleHarnessRun(
     new Request("http://local/v1/harness/run", {
@@ -74,7 +70,13 @@ test("handleHarnessRun streams SSE events", async () => {
 });
 
 test("handleHarnessImportWeb validates URL", async () => {
-  const { handleHarnessImportWeb } = await import("./src/harness/route.ts");
+  const { handleHarnessImportWeb, setHarnessRouteDepsForTest } = await import("./src/harness/route.ts");
+  setHarnessRouteDepsForTest({
+    ingestItem: ingestMock as any,
+    hasFirecrawlConfig: hasFirecrawlConfigMock,
+    scrapeWeb: scrapeWebMock,
+    fetchAsMarkdown: fetchAsMarkdownMock,
+  });
 
   const res = await handleHarnessImportWeb(
     new Request("http://local/v1/harness/import-web", { method: "POST", body: JSON.stringify({ url: "not a url" }) }),
@@ -85,7 +87,13 @@ test("handleHarnessImportWeb validates URL", async () => {
 });
 
 test("handleHarnessImportWeb scrapes and ingests URL", async () => {
-  const { handleHarnessImportWeb } = await import("./src/harness/route.ts");
+  const { handleHarnessImportWeb, setHarnessRouteDepsForTest } = await import("./src/harness/route.ts");
+  setHarnessRouteDepsForTest({
+    ingestItem: ingestMock as any,
+    hasFirecrawlConfig: hasFirecrawlConfigMock,
+    scrapeWeb: scrapeWebMock,
+    fetchAsMarkdown: fetchAsMarkdownMock,
+  });
 
   const res = await handleHarnessImportWeb(
     new Request("http://local/v1/harness/import-web", {
@@ -113,7 +121,8 @@ test("handleHarnessImportWeb scrapes and ingests URL", async () => {
 });
 
 test("handleHarnessSaveSelection rejects empty text", async () => {
-  const { handleHarnessSaveSelection } = await import("./src/harness/route.ts");
+  const { handleHarnessSaveSelection, setHarnessRouteDepsForTest } = await import("./src/harness/route.ts");
+  setHarnessRouteDepsForTest({ ingestItem: ingestMock as any });
 
   const res = await handleHarnessSaveSelection(
     new Request("http://local/v1/harness/save-selection", { method: "POST", body: JSON.stringify({ text: "   " }) }),
@@ -124,7 +133,8 @@ test("handleHarnessSaveSelection rejects empty text", async () => {
 });
 
 test("handleHarnessSaveSelection ingests selected text", async () => {
-  const { handleHarnessSaveSelection } = await import("./src/harness/route.ts");
+  const { handleHarnessSaveSelection, setHarnessRouteDepsForTest } = await import("./src/harness/route.ts");
+  setHarnessRouteDepsForTest({ ingestItem: ingestMock as any });
 
   const res = await handleHarnessSaveSelection(
     new Request("http://local/v1/harness/save-selection", {

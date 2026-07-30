@@ -71,6 +71,22 @@ export const harnessToolDecls: FunctionDecl[] = [
 const CONNECTORS = new Set(["youtube", "obsidian", "telegram", "chrome", "instagram", "notion", "harness"]);
 const KINDS = new Set(["video", "image", "text", "link", "markdown"]);
 
+type InstrumentDeps = {
+  search: typeof search;
+  ingestItem: typeof ingestItem;
+  fetchAsMarkdown: typeof fetchAsMarkdown;
+  getItem: typeof getItem;
+  hasFirecrawlConfig: typeof hasFirecrawlConfig;
+  scrapeWeb: typeof scrapeWeb;
+  searchWeb: typeof searchWeb;
+};
+
+let testDeps: Partial<InstrumentDeps> = {};
+
+export function setHarnessInstrumentDepsForTest(deps: Partial<InstrumentDeps>): void {
+  testDeps = deps;
+}
+
 export type HarnessInstrumentExec = {
   ok: boolean;
   name: string;
@@ -98,7 +114,7 @@ async function readMemory(args: Record<string, any>, retrievedIds: Set<string>):
   const query = String(args.query ?? "").trim();
   if (!query) return { ok: false, name: "read_memory", resultIds: [], response: { error: "query_required" } };
 
-  const results = await search(query, {
+  const results = await (testDeps.search ?? search)(query, {
     kind: KINDS.has(args.kind) ? args.kind : null,
     connector: CONNECTORS.has(args.connector) ? args.connector : null,
     after: args.after ?? null,
@@ -120,7 +136,7 @@ async function getSavedItem(args: Record<string, any>, retrievedIds: Set<string>
   if (!itemId) return { ok: false, name: "get_item", resultIds: [], response: { error: "item_id_required" } };
 
   const focus = Array.isArray(args.focus) ? args.focus.map(String) : [];
-  const item = await getItem(itemId, focus);
+  const item = await (testDeps.getItem ?? getItem)(itemId, focus);
   if (!item) return { ok: true, name: "get_item", resultIds: [], response: { error: "item not found or private" } };
 
   item.chunks.forEach((chunk) => retrievedIds.add(chunk.chunk_id));
@@ -140,7 +156,7 @@ async function writeMemory(args: Record<string, any>): Promise<HarnessInstrument
 
   const sourceUrl = typeof args.source_url === "string" && args.source_url.trim() ? args.source_url.trim() : null;
   const metadata = isRecord(args.metadata) ? args.metadata : {};
-  const result = await ingestItem({
+  const result = await (testDeps.ingestItem ?? ingestItem)({
     kind: sourceUrl ? "link" : "text",
     connector: "harness",
     title,
@@ -163,19 +179,19 @@ async function webSearch(args: Record<string, any>): Promise<HarnessInstrumentEx
   if (!input) return { ok: false, name: "web_search", resultIds: [], response: { error: "query_or_url_required" } };
 
   if (!isUrl(input)) {
-    if (!hasFirecrawlConfig()) {
+    if (!(testDeps.hasFirecrawlConfig ?? hasFirecrawlConfig)()) {
       return { ok: false, name: "web_search", resultIds: [], response: { error: "web_search_unconfigured" } };
     }
     const limit = Number.isFinite(Number(args.limit)) ? Number(args.limit) : 5;
-    return { ok: true, name: "web_search", resultIds: [], response: { results: await searchWeb(input, limit) } };
+    return { ok: true, name: "web_search", resultIds: [], response: { results: await (testDeps.searchWeb ?? searchWeb)(input, limit) } };
   }
 
-  if (hasFirecrawlConfig()) {
-    const page = await scrapeWeb(input);
+  if ((testDeps.hasFirecrawlConfig ?? hasFirecrawlConfig)()) {
+    const page = await (testDeps.scrapeWeb ?? scrapeWeb)(input);
     return { ok: true, name: "web_search", resultIds: [], response: { results: [page] } };
   }
 
-  const page = await fetchAsMarkdown(input);
+  const page = await (testDeps.fetchAsMarkdown ?? fetchAsMarkdown)(input);
   return {
     ok: true,
     name: "web_search",

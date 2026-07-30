@@ -3,6 +3,20 @@ import { ingestItem } from "../ingest/ingest.ts";
 import { hasFirecrawlConfig, scrapeWeb } from "./firecrawl.ts";
 import { runHarness } from "./runner.ts";
 
+type RouteDeps = {
+  runHarness: typeof runHarness;
+  ingestItem: typeof ingestItem;
+  hasFirecrawlConfig: typeof hasFirecrawlConfig;
+  scrapeWeb: typeof scrapeWeb;
+  fetchAsMarkdown: typeof fetchAsMarkdown;
+};
+
+let testDeps: Partial<RouteDeps> = {};
+
+export function setHarnessRouteDepsForTest(deps: Partial<RouteDeps>): void {
+  testDeps = deps;
+}
+
 export async function handleHarnessRun(req: Request): Promise<Response> {
   const body = (await req.json().catch(() => ({}))) as { query?: string; surface?: string };
   if (!body.query?.trim()) return json({ error: "query required" }, 400);
@@ -12,7 +26,7 @@ export async function handleHarnessRun(req: Request): Promise<Response> {
     async start(controller) {
       const send = (event: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
       try {
-        for await (const event of runHarness(body.query!.trim(), body.surface ?? "harness")) send(event);
+        for await (const event of (testDeps.runHarness ?? runHarness)(body.query!.trim(), body.surface ?? "harness")) send(event);
       } catch (e) {
         send({ type: "error", message: (e as Error).message });
       } finally {
@@ -35,9 +49,9 @@ export async function handleHarnessImportWeb(req: Request): Promise<Response> {
   const url = String(body.url ?? "").trim();
   if (!isHttpUrl(url)) return json({ error: "valid url required" }, 400);
 
-  const page = hasFirecrawlConfig()
-    ? await scrapeWeb(url)
-    : await fetchAsMarkdown(url).then((p) => ({
+  const page = (testDeps.hasFirecrawlConfig ?? hasFirecrawlConfig)()
+    ? await (testDeps.scrapeWeb ?? scrapeWeb)(url)
+    : await (testDeps.fetchAsMarkdown ?? fetchAsMarkdown)(url).then((p) => ({
         title: p.title,
         url: p.sourceUrl,
         markdown: p.markdown,
@@ -45,7 +59,7 @@ export async function handleHarnessImportWeb(req: Request): Promise<Response> {
         provider: "jina" as const,
       }));
 
-  const result = await ingestItem({
+  const result = await (testDeps.ingestItem ?? ingestItem)({
     kind: "link",
     connector: "harness",
     title: page.title || body.title?.trim() || url,
@@ -69,7 +83,7 @@ export async function handleHarnessSaveSelection(req: Request): Promise<Response
   if (!text) return json({ error: "text required" }, 400);
 
   const sourceUrl = typeof body.source_url === "string" && isHttpUrl(body.source_url.trim()) ? body.source_url.trim() : null;
-  const result = await ingestItem({
+  const result = await (testDeps.ingestItem ?? ingestItem)({
     kind: sourceUrl ? "link" : "text",
     connector: "harness",
     title: body.title?.trim() || fallbackTitle(text),

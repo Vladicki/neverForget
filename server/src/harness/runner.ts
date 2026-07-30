@@ -12,6 +12,19 @@ export type HarnessEvent =
   | { type: "done"; ms: number; steps: number; model: string }
   | { type: "error"; message: string };
 
+type RunnerDeps = {
+  model: string;
+  generate: typeof generate;
+  harnessToolDecls: typeof harnessToolDecls;
+  execHarnessInstrument: typeof execHarnessInstrument;
+};
+
+let testDeps: Partial<RunnerDeps> = {};
+
+export function setHarnessRunnerDepsForTest(deps: Partial<RunnerDeps>): void {
+  testDeps = deps;
+}
+
 const MAX_STEPS = 5;
 const WALLCLOCK_MS = Number(process.env.HARNESS_WALLCLOCK_MS ?? 20_000);
 
@@ -19,7 +32,10 @@ export async function* runHarness(query: string, surface = "harness"): AsyncGene
   const started = Date.now();
   const retrievedIds = new Set<string>();
   const seen = new Set<string>();
-  const model = config.gemini.chatModel;
+  const model = testDeps.model ?? config.gemini.chatModel;
+  const generateFn = testDeps.generate ?? generate;
+  const tools = testDeps.harnessToolDecls ?? harnessToolDecls;
+  const execInstrument = testDeps.execHarnessInstrument ?? execHarnessInstrument;
   let steps = 0;
   let finalText: string | null = null;
   const contents: GeminiContent[] = [{ role: "user", parts: [{ text: query }] }];
@@ -32,11 +48,11 @@ export async function* runHarness(query: string, surface = "harness"): AsyncGene
         break;
       }
 
-      const resp = await generate({
+      const resp = await generateFn({
         model,
         system: HARNESS_PROMPT,
         contents,
-        tools: harnessToolDecls,
+        tools,
         temperature: 0.2,
       });
 
@@ -60,14 +76,14 @@ export async function* runHarness(query: string, surface = "harness"): AsyncGene
 
         yield { type: "step", instrument: call.name, args: call.args };
         yield { type: "status", text: statusLine(call.name, call.args) };
-        const result = await execHarnessInstrument(call.name, call.args, retrievedIds);
+        const result = await execInstrument(call.name, call.args, retrievedIds);
         yield { type: "tool_result", instrument: call.name, ok: result.ok, resultIds: result.resultIds, response: result.response };
         contents.push(fnResponse(call.name, result.response));
       }
     }
 
     if (finalText === null) {
-      const resp = await generate({ model, system: HARNESS_PROMPT, contents, temperature: 0.2 });
+      const resp = await generateFn({ model, system: HARNESS_PROMPT, contents, temperature: 0.2 });
       finalText = resp.text ?? "I could not complete the harness task.";
     }
 
