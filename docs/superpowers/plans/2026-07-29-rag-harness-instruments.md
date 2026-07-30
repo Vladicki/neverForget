@@ -938,7 +938,7 @@ Spec coverage:
 
 Placeholder scan:
 
-- No TBD, TODO, or undefined future hooks remain.
+- No placeholder markers or undefined future hooks remain.
 - No placeholder commands remain.
 
 Type consistency:
