@@ -17,15 +17,64 @@ const searchMock = mock(async () => [
 ]);
 const ingestMock = mock(async () => ({ itemId: "item-new", chunks: 2, skipped: false }));
 const fetchMock = mock(async () => ({ title: "Example", markdown: "# Example\nUseful page", sourceUrl: "https://example.com", blocked: false }));
+const getItemMock = mock(async () => ({
+  id: "item-1",
+  kind: "video",
+  connector: "youtube",
+  title: "LinkedIn optimization video",
+  source_url: "https://youtube.com/watch?v=1",
+  created_at: "2026-07-24T00:00:00Z",
+  metadata: {},
+  tags: [],
+  assets: [],
+  chunks: [
+    {
+      chunk_id: "22222222-2222-2222-2222-222222222222",
+      ord: 0,
+      text: "Optimize your LinkedIn headline for outcomes.",
+      t_start: 12,
+      t_end: 40,
+      anchor: null,
+    },
+  ],
+  windowed: false,
+}));
+const hasFirecrawlConfigMock = mock(() => false);
+const searchWebMock = mock(async () => [
+  {
+    title: "LinkedIn optimization guide",
+    url: "https://example.com/linkedin",
+    snippet: "Improve headline, about section, and proof.",
+    provider: "firecrawl" as const,
+  },
+]);
+const scrapeWebMock = mock(async () => ({
+  title: "Example firecrawl",
+  url: "https://example.com",
+  markdown: "# Example firecrawl\nUseful page",
+  description: "Useful page",
+  provider: "firecrawl" as const,
+}));
 
 mock.module("./src/search/hybrid.ts", () => ({ search: searchMock }));
 mock.module("./src/ingest/ingest.ts", () => ({ ingestItem: ingestMock }));
 mock.module("./src/ingest/fetch.ts", () => ({ fetchAsMarkdown: fetchMock }));
+mock.module("./src/items/get.ts", () => ({ getItem: getItemMock }));
+mock.module("./src/harness/firecrawl.ts", () => ({
+  hasFirecrawlConfig: hasFirecrawlConfigMock,
+  searchWeb: searchWebMock,
+  scrapeWeb: scrapeWebMock,
+}));
 
 afterEach(() => {
   searchMock.mockClear();
   ingestMock.mockClear();
   fetchMock.mockClear();
+  getItemMock.mockClear();
+  hasFirecrawlConfigMock.mockClear();
+  searchWebMock.mockClear();
+  scrapeWebMock.mockClear();
+  hasFirecrawlConfigMock.mockImplementation(() => false);
 });
 
 test("rejects unknown harness instrument", async () => {
@@ -117,11 +166,51 @@ test("web_search fetches URL inputs through fetchAsMarkdown", async () => {
   expect((result.response.results as any[])[0].markdown).toContain("Useful page");
 });
 
-test("web_search returns unconfigured for query inputs", async () => {
+test("web_search returns unconfigured for query inputs when Firecrawl is missing", async () => {
   const { execHarnessInstrument } = await import("./src/harness/instruments.ts");
 
   const result = await execHarnessInstrument("web_search", { query_or_url: "best raft articles" }, new Set());
 
   expect(result.ok).toBe(false);
   expect(result.response.error).toBe("web_search_unconfigured");
+  expect(searchWebMock).not.toHaveBeenCalled();
+});
+
+test("web_search returns Firecrawl query results when configured", async () => {
+  hasFirecrawlConfigMock.mockImplementation(() => true);
+  const { execHarnessInstrument } = await import("./src/harness/instruments.ts");
+
+  const result = await execHarnessInstrument("web_search", { query_or_url: "linkedin optimization", limit: 2 }, new Set());
+
+  expect(result.ok).toBe(true);
+  expect(searchWebMock).toHaveBeenCalledWith("linkedin optimization", 2);
+  expect((result.response.results as any[])[0]).toMatchObject({
+    title: "LinkedIn optimization guide",
+    url: "https://example.com/linkedin",
+    provider: "firecrawl",
+  });
+});
+
+test("web_search scrapes URL inputs through Firecrawl when configured", async () => {
+  hasFirecrawlConfigMock.mockImplementation(() => true);
+  const { execHarnessInstrument } = await import("./src/harness/instruments.ts");
+
+  const result = await execHarnessInstrument("web_search", { query_or_url: "https://example.com" }, new Set());
+
+  expect(result.ok).toBe(true);
+  expect(scrapeWebMock).toHaveBeenCalledWith("https://example.com");
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect((result.response.results as any[])[0].markdown).toContain("Example firecrawl");
+});
+
+test("get_item reads a saved item and tracks returned chunk ids", async () => {
+  const { execHarnessInstrument } = await import("./src/harness/instruments.ts");
+  const retrieved = new Set<string>();
+
+  const result = await execHarnessInstrument("get_item", { item_id: "item-1", focus: ["chunk-a"] }, retrieved);
+
+  expect(result.ok).toBe(true);
+  expect(getItemMock).toHaveBeenCalledWith("item-1", ["chunk-a"]);
+  expect(retrieved.has("22222222-2222-2222-2222-222222222222")).toBe(true);
+  expect((result.response.item as any).title).toBe("LinkedIn optimization video");
 });

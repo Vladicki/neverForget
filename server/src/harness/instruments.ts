@@ -1,8 +1,10 @@
 import { search } from "../search/hybrid.ts";
 import { ingestItem } from "../ingest/ingest.ts";
 import { fetchAsMarkdown } from "../ingest/fetch.ts";
+import { getItem } from "../items/get.ts";
 import type { FunctionDecl } from "../llm/gemini.ts";
 import type { SearchResult } from "../search/types.ts";
+import { hasFirecrawlConfig, scrapeWeb, searchWeb } from "./firecrawl.ts";
 
 export const harnessToolDecls: FunctionDecl[] = [
   {
@@ -26,6 +28,18 @@ export const harnessToolDecls: FunctionDecl[] = [
     },
   },
   {
+    name: "get_item",
+    description: "Fetch a full windowed saved item by item_id when read_memory hits need surrounding context.",
+    parameters: {
+      type: "object",
+      properties: {
+        item_id: { type: "string" },
+        focus: { type: "array", items: { type: "string" } },
+      },
+      required: ["item_id"],
+    },
+  },
+  {
     name: "write_memory",
     description: "Write a text or link memory into Never Forget using normal ingest, extraction, graph, and tag pipeline.",
     parameters: {
@@ -42,7 +56,7 @@ export const harnessToolDecls: FunctionDecl[] = [
   },
   {
     name: "web_search",
-    description: "Fetch external web data. URL inputs are fetched through r.jina.ai. Plain query search is unavailable until configured.",
+    description: "Fetch external web data. Plain query search uses Firecrawl when FIRECRAWL_API_KEY is configured. URL inputs scrape the page.",
     parameters: {
       type: "object",
       properties: {
@@ -71,6 +85,7 @@ export async function execHarnessInstrument(
 ): Promise<HarnessInstrumentExec> {
   try {
     if (name === "read_memory") return await readMemory(args, retrievedIds);
+    if (name === "get_item") return await getSavedItem(args, retrievedIds);
     if (name === "write_memory") return await writeMemory(args);
     if (name === "web_search") return await webSearch(args);
     return { ok: false, name, resultIds: [], response: { error: "unknown_instrument" } };
@@ -97,6 +112,23 @@ async function readMemory(args: Record<string, any>, retrievedIds: Set<string>):
     name: "read_memory",
     resultIds: results.map((r) => r.chunk_id),
     response: { results: results.map(compactSearchResult) },
+  };
+}
+
+async function getSavedItem(args: Record<string, any>, retrievedIds: Set<string>): Promise<HarnessInstrumentExec> {
+  const itemId = String(args.item_id ?? "").trim();
+  if (!itemId) return { ok: false, name: "get_item", resultIds: [], response: { error: "item_id_required" } };
+
+  const focus = Array.isArray(args.focus) ? args.focus.map(String) : [];
+  const item = await getItem(itemId, focus);
+  if (!item) return { ok: true, name: "get_item", resultIds: [], response: { error: "item not found or private" } };
+
+  item.chunks.forEach((chunk) => retrievedIds.add(chunk.chunk_id));
+  return {
+    ok: true,
+    name: "get_item",
+    resultIds: item.chunks.map((chunk) => chunk.chunk_id),
+    response: { item },
   };
 }
 
@@ -129,8 +161,18 @@ async function writeMemory(args: Record<string, any>): Promise<HarnessInstrument
 async function webSearch(args: Record<string, any>): Promise<HarnessInstrumentExec> {
   const input = String(args.query_or_url ?? "").trim();
   if (!input) return { ok: false, name: "web_search", resultIds: [], response: { error: "query_or_url_required" } };
+
   if (!isUrl(input)) {
-    return { ok: false, name: "web_search", resultIds: [], response: { error: "web_search_unconfigured" } };
+    if (!hasFirecrawlConfig()) {
+      return { ok: false, name: "web_search", resultIds: [], response: { error: "web_search_unconfigured" } };
+    }
+    const limit = Number.isFinite(Number(args.limit)) ? Number(args.limit) : 5;
+    return { ok: true, name: "web_search", resultIds: [], response: { results: await searchWeb(input, limit) } };
+  }
+
+  if (hasFirecrawlConfig()) {
+    const page = await scrapeWeb(input);
+    return { ok: true, name: "web_search", resultIds: [], response: { results: [page] } };
   }
 
   const page = await fetchAsMarkdown(input);
