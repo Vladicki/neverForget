@@ -17,6 +17,7 @@
     "tag:remove": "bun run server/src/tags/remove-cli.ts",
     "tag:discover": "bun run server/src/tags/discover-cli.ts",
     "graph:communities": "bun run server/src/graph/community-cli.ts",
+    "harness": "bun run server/src/harness/cli.ts",
     "serve": "bun run server/src/routes/server.ts",
     "eval": "bun run server/eval/run.ts",
     "test:server": "bun test server"

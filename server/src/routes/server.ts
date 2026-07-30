@@ -23,6 +23,7 @@ import {
 } from "../workspaces/repo.ts";
 import type { SearchFilters } from "../search/types.ts";
 import { handleAgentQuery } from "../agent/route.ts";
+import { handleHarnessRun } from "../harness/route.ts";
 import { runConnector } from "../ingest/run.ts";
 
 function json(data: unknown, status = 200): Response {
@@ -278,6 +279,10 @@ const server = Bun.serve({
       return handleAgentQuery(req);
     }
 
+    // POST /v1/harness/run  (SSE)
+    if (req.method === "POST" && pathname === "/v1/harness/run") {
+      return handleHarnessRun(req);
+    }
 
     // POST /v1/ingest  { connector, input }  (SSE progress)
     if (req.method === "POST" && pathname === "/v1/ingest") {
