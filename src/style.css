@@ -176,7 +176,7 @@ footer b { color: var(--ink); font-weight: 500; }
   left: 50%;
   top: 118px;
   transform: translateX(-50%);
-  width: min(720px, calc(100vw - 28px));
+  width: min(760px, calc(100vw - 28px));
   max-height: calc(100vh - 150px);
   overflow: auto;
   background: var(--bg-raised);
@@ -206,12 +206,29 @@ footer b { color: var(--ink); font-weight: 500; }
   height: 28px;
   cursor: pointer;
 }
-.harness-query {
+.harness-thread {
+  display: grid;
+  gap: 14px;
   margin: 12px 0;
+}
+.harness-turn {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.harness-turn:first-child { border-top: 0; padding-top: 0; }
+.harness-message {
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+.harness-message.user {
   padding: 10px 12px;
   background: var(--bg-sunken);
   border: 1px solid var(--line);
   color: var(--ink);
+  margin-bottom: 10px;
+}
+.harness-message.assistant {
+  margin-bottom: 14px;
 }
 .harness-trace {
   border-left: 1px solid var(--signal);
@@ -225,9 +242,34 @@ footer b { color: var(--ink); font-weight: 500; }
   color: var(--signal);
   margin-right: 8px;
 }
-.harness-answer {
-  white-space: pre-wrap;
-  margin-bottom: 14px;
+.harness-compose {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: end;
+  padding-top: 10px;
+  background: var(--bg-raised);
+}
+.harness-compose textarea {
+  resize: vertical;
+  min-height: 44px;
+  max-height: 140px;
+  background: var(--bg-sunken);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+  font: 12px/1.5 var(--font-mono);
+}
+.harness-compose button {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--bg);
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  padding: 9px 12px;
+  cursor: pointer;
 }
 .harness-section { margin-top: 14px; }
 .harness-section h2 {

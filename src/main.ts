@@ -35,6 +35,13 @@ type WebResult = {
   provider?: string
 }
 
+type HarnessTurn = {
+  trace: HTMLElement
+  answer: HTMLElement
+  memory: HTMLElement
+  web: HTMLElement
+}
+
 function mountTheme() {
   const buttons = document.querySelectorAll<HTMLButtonElement>('.themebar button')
   buttons.forEach((b) =>
@@ -92,28 +99,40 @@ function createHarnessChat() {
       <div><span class="glyph">✳</span> ask memory</div>
       <button class="harness-close" type="button" aria-label="Close chat">×</button>
     </div>
-    <div class="harness-query"></div>
-    <div class="harness-trace" aria-live="polite"></div>
-    <div class="harness-answer"></div>
-    <div class="harness-section" data-section="memory"><h2>saved memory</h2><div class="harness-memory"></div></div>
-    <div class="harness-section" data-section="web"><h2>web</h2><div class="harness-web"></div></div>
+    <div class="harness-thread" aria-live="polite"></div>
+    <form class="harness-compose">
+      <textarea rows="2" placeholder="Continue chatting…"></textarea>
+      <button type="submit">Send</button>
+    </form>
     <button class="selection-save" type="button" hidden>Save selection</button>
   `
   document.body.appendChild(panel)
 
   const closeBtn = panel.querySelector<HTMLButtonElement>('.harness-close')!
-  const queryEl = panel.querySelector<HTMLElement>('.harness-query')!
-  const traceEl = panel.querySelector<HTMLElement>('.harness-trace')!
-  const answerEl = panel.querySelector<HTMLElement>('.harness-answer')!
-  const memoryEl = panel.querySelector<HTMLElement>('.harness-memory')!
-  const webEl = panel.querySelector<HTMLElement>('.harness-web')!
+  const threadEl = panel.querySelector<HTMLElement>('.harness-thread')!
+  const form = panel.querySelector<HTMLFormElement>('.harness-compose')!
+  const input = form.querySelector<HTMLTextAreaElement>('textarea')!
   const saveSelectionBtn = panel.querySelector<HTMLButtonElement>('.selection-save')!
   let abort: AbortController | null = null
   let selectedText = ''
   let selectedSourceUrl: string | null = null
   let selectedTitle = ''
+  const turns: { role: 'user' | 'assistant'; text: string }[] = []
 
   closeBtn.addEventListener('click', () => close())
+  form.addEventListener('submit', (e) => {
+    e.preventDefault()
+    const query = input.value.trim()
+    if (!query) return
+    input.value = ''
+    send(query)
+  })
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      form.requestSubmit()
+    }
+  })
 
   panel.addEventListener('mouseup', () => {
     const selection = getSelection()
@@ -147,28 +166,33 @@ function createHarnessChat() {
   })
 
   async function open(query: string) {
-    abort?.abort()
-    abort = new AbortController()
     panel.hidden = false
     panel.classList.add('open')
-    queryEl.textContent = query
-    traceEl.innerHTML = ''
-    answerEl.innerHTML = ''
-    memoryEl.innerHTML = ''
-    webEl.innerHTML = ''
-    appendTrace('starting')
+    input.focus()
+    send(query)
+  }
+
+  async function send(query: string) {
+    abort?.abort()
+    abort = new AbortController()
+    const turn = createTurn(query)
+    turns.push({ role: 'user', text: query })
+    appendTrace(turn.trace, 'starting')
+    scrollToLatest()
 
     try {
       const res = await fetch('/v1/harness/run', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ query, surface: 'search-chat' }),
+        body: JSON.stringify({ query: buildHarnessQuery(query), surface: 'search-chat' }),
         signal: abort.signal,
       })
       if (!res.ok || !res.body) throw new Error(`harness ${res.status}`)
-      await readSse(res.body, handleEvent)
+      await readSse(res.body, (event) => handleEvent(event, turn))
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') appendTrace(`error · ${(e as Error).message}`)
+      if ((e as Error).name !== 'AbortError') appendTrace(turn.trace, `error · ${(e as Error).message}`)
+    } finally {
+      input.focus()
     }
   }
 
@@ -178,30 +202,35 @@ function createHarnessChat() {
     panel.hidden = true
   }
 
-  function handleEvent(event: HarnessEvent) {
-    if (event.type === 'status') appendTrace(event.text)
-    if (event.type === 'step') appendTrace(event.instrument)
-    if (event.type === 'tool_result') renderToolResult(event)
-    if (event.type === 'answer') answerEl.textContent = event.answer
-    if (event.type === 'done') appendTrace(`done · ${event.ms}ms · ${event.model}`)
-    if (event.type === 'error') appendTrace(`error · ${event.message}`)
+  function handleEvent(event: HarnessEvent, turn: HarnessTurn) {
+    if (event.type === 'status') appendTrace(turn.trace, event.text)
+    if (event.type === 'step') appendTrace(turn.trace, event.instrument)
+    if (event.type === 'tool_result') renderToolResult(event, turn)
+    if (event.type === 'answer') {
+      turn.answer.textContent = event.answer
+      turns.push({ role: 'assistant', text: event.answer })
+    }
+    if (event.type === 'done') appendTrace(turn.trace, `done · ${event.ms}ms · ${event.model}`)
+    if (event.type === 'error') appendTrace(turn.trace, `error · ${event.message}`)
+    scrollToLatest()
   }
 
-  function appendTrace(text: string) {
+  function appendTrace(traceEl: HTMLElement, text: string) {
     const row = document.createElement('div')
     row.className = 'trace-row'
     row.textContent = text
     traceEl.appendChild(row)
   }
 
-  function renderToolResult(event: Extract<HarnessEvent, { type: 'tool_result' }>) {
-    if (!event.ok) appendTrace(`${event.instrument} failed`)
-    const results = Array.isArray((event.response as any).results) ? (event.response as any).results : []
-    if (event.instrument === 'read_memory') results.forEach((r) => renderMemoryCard(r as MemoryResult))
-    if (event.instrument === 'web_search') results.forEach((r) => renderWebCard(r as WebResult))
+  function renderToolResult(event: Extract<HarnessEvent, { type: 'tool_result' }>, turn: HarnessTurn) {
+    const response = (event.response ?? {}) as Record<string, unknown>
+    if (!event.ok) appendTrace(turn.trace, `${event.instrument} failed${response.error ? ` · ${String(response.error)}` : ''}`)
+    const results = Array.isArray((response as any).results) ? (response as any).results : []
+    if (event.instrument === 'read_memory') results.forEach((r) => renderMemoryCard(r as MemoryResult, turn.memory))
+    if (event.instrument === 'web_search') results.forEach((r) => renderWebCard(r as WebResult, turn.web))
   }
 
-  function renderMemoryCard(result: MemoryResult) {
+  function renderMemoryCard(result: MemoryResult, memoryEl: HTMLElement) {
     if (memoryEl.querySelector(`[data-chunk-id="${cssEscape(result.chunk_id)}"]`)) return
     const card = document.createElement('article')
     card.className = 'result-card memory-card'
@@ -215,7 +244,7 @@ function createHarnessChat() {
     memoryEl.appendChild(card)
   }
 
-  function renderWebCard(result: WebResult) {
+  function renderWebCard(result: WebResult, webEl: HTMLElement) {
     if (!result.url || webEl.querySelector(`[data-source-url="${cssEscape(result.url)}"]`)) return
     const card = document.createElement('article')
     card.className = 'result-card web-card'
@@ -251,6 +280,38 @@ function createHarnessChat() {
       button.disabled = false
       button.textContent = String(data.error ?? 'Import failed')
     }
+  }
+
+  function createTurn(query: string): HarnessTurn {
+    const turn = document.createElement('article')
+    turn.className = 'harness-turn'
+    turn.innerHTML = `
+      <div class="harness-message user"></div>
+      <div class="harness-trace"></div>
+      <div class="harness-message assistant"></div>
+      <div class="harness-section" data-section="memory"><h2>saved memory</h2><div class="harness-memory"></div></div>
+      <div class="harness-section" data-section="web"><h2>web</h2><div class="harness-web"></div></div>
+    `
+    turn.querySelector<HTMLElement>('.user')!.textContent = query
+    threadEl.appendChild(turn)
+    return {
+      trace: turn.querySelector<HTMLElement>('.harness-trace')!,
+      answer: turn.querySelector<HTMLElement>('.assistant')!,
+      memory: turn.querySelector<HTMLElement>('.harness-memory')!,
+      web: turn.querySelector<HTMLElement>('.harness-web')!,
+    }
+  }
+
+  function buildHarnessQuery(query: string): string {
+    const context = turns
+      .slice(-8, -1)
+      .map((turn) => `${turn.role}: ${turn.text}`)
+      .join('\n')
+    return context ? `Conversation so far:\n${context}\n\nCurrent user message: ${query}` : query
+  }
+
+  function scrollToLatest() {
+    panel.scrollTop = panel.scrollHeight
   }
 
   return { open, close }
