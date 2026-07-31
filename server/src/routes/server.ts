@@ -23,7 +23,7 @@ import {
 } from "../workspaces/repo.ts";
 import type { SearchFilters } from "../search/types.ts";
 import { handleAgentQuery } from "../agent/route.ts";
-import { handleHarnessRun } from "../harness/route.ts";
+import { handleHarnessImportWeb, handleHarnessRun, handleHarnessSaveSelection } from "../harness/route.ts";
 import { runConnector } from "../ingest/run.ts";
 
 function json(data: unknown, status = 200): Response {
@@ -282,6 +282,16 @@ const server = Bun.serve({
     // POST /v1/harness/run  (SSE)
     if (req.method === "POST" && pathname === "/v1/harness/run") {
       return handleHarnessRun(req);
+    }
+
+    // POST /v1/harness/import-web  { url, title?, snippet? }
+    if (req.method === "POST" && pathname === "/v1/harness/import-web") {
+      return handleHarnessImportWeb(req);
+    }
+
+    // POST /v1/harness/save-selection  { title?, text, source_url? }
+    if (req.method === "POST" && pathname === "/v1/harness/save-selection") {
+      return handleHarnessSaveSelection(req);
     }
 
     // POST /v1/ingest  { connector, input }  (SSE progress)

@@ -26,32 +26,46 @@ const execMock = mock(async (_name: string, _args: Record<string, any>, retrieve
   };
 });
 
-mock.module("./src/config.ts", () => ({ config: { gemini: { chatModel: "test-model" } } }));
-mock.module("./src/llm/gemini.ts", () => ({ generate: generateMock }));
-mock.module("./src/harness/instruments.ts", () => ({
-  harnessToolDecls: [{ name: "read_memory", description: "read", parameters: { type: "object" } }],
-  execHarnessInstrument: execMock,
-}));
+async function installDeps() {
+  const { setHarnessRunnerDepsForTest } = await import("./src/harness/runner.ts");
+  setHarnessRunnerDepsForTest({
+    model: "test-model",
+    generate: generateMock as any,
+    harnessToolDecls: [{ name: "read_memory", description: "read", parameters: { type: "object" } }],
+    execHarnessInstrument: execMock as any,
+  });
+}
 
-afterEach(() => {
+afterEach(async () => {
+  const { setHarnessRunnerDepsForTest } = await import("./src/harness/runner.ts");
+  setHarnessRunnerDepsForTest({});
   generateMock.mockClear();
   execMock.mockClear();
 });
 
 test("runHarness executes an instrument then emits cited answer and done", async () => {
+  await installDeps();
   const { runHarness } = await import("./src/harness/runner.ts");
 
   const events = [];
   for await (const event of runHarness("tell me about raft", "test")) events.push(event);
 
   expect(events.some((e: any) => e.type === "step" && e.instrument === "read_memory")).toBe(true);
-  expect(events.some((e: any) => e.type === "tool_result" && e.ok === true)).toBe(true);
+  const toolResult = events.find((e: any) => e.type === "tool_result") as any;
+  expect(toolResult).toMatchObject({
+    type: "tool_result",
+    instrument: "read_memory",
+    ok: true,
+    resultIds: ["11111111-1111-1111-1111-111111111111"],
+  });
+  expect(toolResult.response.results[0].text).toBe("Raft uses leader election.");
   const answer = events.find((e: any) => e.type === "answer") as any;
   expect(answer.cited).toEqual(["11111111-1111-1111-1111-111111111111"]);
   expect(events.at(-1)).toMatchObject({ type: "done", model: "test-model" });
 });
 
 test("runHarness emits error when model throws", async () => {
+  await installDeps();
   generateMock.mockImplementationOnce(async () => {
     throw new Error("model down");
   });
