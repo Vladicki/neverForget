@@ -67,16 +67,17 @@ export async function* runHarness(query: string, surface = "harness"): AsyncGene
       });
 
       for (const call of resp.functionCalls) {
-        const key = `${call.name}:${JSON.stringify(call.args)}`;
+        const args = normalizeArgs(call.name, call.args, query);
+        const key = `${call.name}:${JSON.stringify(args)}`;
         if (seen.has(key)) {
           contents.push(fnResponse(call.name, { error: "duplicate_instrument_call" }));
           continue;
         }
         seen.add(key);
 
-        yield { type: "step", instrument: call.name, args: call.args };
-        yield { type: "status", text: statusLine(call.name, call.args) };
-        const result = await execInstrument(call.name, call.args, retrievedIds);
+        yield { type: "step", instrument: call.name, args };
+        yield { type: "status", text: statusLine(call.name, args) };
+        const result = await execInstrument(call.name, args, retrievedIds);
         yield { type: "tool_result", instrument: call.name, ok: result.ok, resultIds: result.resultIds, response: result.response };
         contents.push(fnResponse(call.name, result.response));
       }
@@ -97,6 +98,13 @@ export async function* runHarness(query: string, surface = "harness"): AsyncGene
 
 function fnResponse(name: string, response: Record<string, unknown>): GeminiContent {
   return { role: "function", parts: [{ functionResponse: { name, response } }] };
+}
+
+function normalizeArgs(name: string, args: Record<string, unknown>, userQuery: string): Record<string, unknown> {
+  if (name !== "read_memory") return args;
+  const query = typeof args.query === "string" ? args.query.trim() : "";
+  if (query) return args;
+  return { ...args, query: userQuery };
 }
 
 function statusLine(name: string, args: Record<string, unknown>): string {

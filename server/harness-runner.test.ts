@@ -64,6 +64,24 @@ test("runHarness executes an instrument then emits cited answer and done", async
   expect(events.at(-1)).toMatchObject({ type: "done", model: "test-model" });
 });
 
+test("runHarness fills read_memory query from the user request when model omits it", async () => {
+  await installDeps();
+  generateMock.mockImplementationOnce(async () => ({
+    text: null,
+    functionCalls: [{ name: "read_memory", args: {} }],
+    tokensIn: 10,
+    tokensOut: 1,
+  }));
+  const { runHarness } = await import("./src/harness/runner.ts");
+
+  const events = [];
+  for await (const event of runHarness("last saved videos", "test")) events.push(event);
+
+  const step = events.find((e: any) => e.type === "step") as any;
+  expect(step.args).toEqual({ query: "last saved videos" });
+  expect(execMock.mock.calls[0][1]).toEqual({ query: "last saved videos" });
+});
+
 test("runHarness emits error when model throws", async () => {
   await installDeps();
   generateMock.mockImplementationOnce(async () => {
