@@ -189,6 +189,58 @@ export function visualAssetUrl(assets: UiAsset[] | null | undefined, preferred: 
   return list[0]?.url ?? null
 }
 
+export type UiEnrichment = {
+  profile?: string
+  confidence?: number
+  source?: { author?: string; publisher?: string; channel?: string; published_at?: string; source_url?: string }
+  summary?: string
+  sections?: Array<{ title?: string; body?: string; confidence?: number; links?: Array<{ url?: string; label?: string; reason?: string }> }>
+  links?: Array<{ category?: string; url?: string; label?: string; reason?: string }>
+}
+
+export function renderStructuredContext(enrichment: unknown): string {
+  if (!enrichment || typeof enrichment !== 'object') return ''
+  const e = enrichment as UiEnrichment
+  const summary = typeof e.summary === 'string' ? e.summary.trim() : ''
+  const sections = Array.isArray(e.sections) ? e.sections.filter((s) => s.title && s.body) : []
+  const links = Array.isArray(e.links) ? e.links.filter((l) => safeDisplayHref(l.url)) : []
+  if (!summary && !sections.length && !links.length) return ''
+
+  const sourceBits = [e.source?.author, e.source?.publisher, e.source?.channel, e.source?.published_at]
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+  const sourceUrl = safeDisplayHref(e.source?.source_url)
+  const sourceHtml = sourceBits.length || sourceUrl
+    ? `<div class="structured-source">${sourceBits.map(escapeHtml).join(' · ')}${sourceUrl ? ` · <a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener">source ↗</a>` : ''}</div>`
+    : ''
+  const confidence = typeof e.confidence === 'number' && e.confidence < 0.5 ? '<span class="structured-low">limited evidence</span>' : ''
+  const sectionHtml = sections.map((section) => {
+    const sectionLinks = Array.isArray(section.links) ? section.links.filter((l) => safeDisplayHref(l.url)) : []
+    return `<section class="structured-section"><h3>${escapeHtml(String(section.title))}</h3><p>${escapeHtml(String(section.body)).replace(/\n/g, '<br>')}</p>${renderInlineLinks(sectionLinks)}</section>`
+  }).join('')
+  const linksHtml = links.length ? `<div class="structured-links"><h3>Links</h3>${renderInlineLinks(links)}</div>` : ''
+  return `<aside class="structured-context"><div class="structured-head"><span>Structured context</span>${confidence}</div>${sourceHtml}${summary ? `<p class="structured-summary">${escapeHtml(summary)}</p>` : ''}${sectionHtml}${linksHtml}</aside>`
+}
+
+function renderInlineLinks(links: Array<{ url?: string; label?: string; reason?: string; category?: string }>): string {
+  if (!links.length) return ''
+  return `<ul>${links.map((link) => {
+    const href = safeDisplayHref(link.url)!
+    const prefix = link.category ? `[${link.category}] ` : ''
+    const reason = link.reason ? ` - ${escapeHtml(link.reason)}` : ''
+    return `<li><a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(prefix + (link.label || href))}</a>${reason}</li>`
+  }).join('')}</ul>`
+}
+
+function safeDisplayHref(raw: string | null | undefined): string | null {
+  if (!raw) return null
+  try {
+    const url = new URL(raw)
+    return ['http:', 'https:', 'obsidian:'].includes(url.protocol) ? raw : null
+  } catch {
+    return null
+  }
+}
+
 export function videoPlaybackUrl(sourceUrl: string | null | undefined): string | null {
   return sourceUrl && /^https?:\/\//i.test(sourceUrl) ? sourceUrl : null
 }
@@ -236,15 +288,23 @@ export function wheelZoomFactor(deltaY: number): number {
   return deltaY < 0 ? WHEEL_ZOOM_STEP : 1 / WHEEL_ZOOM_STEP
 }
 
+function closestElement(value: EventTarget | Element | null | undefined, selector: string): Element | null {
+  return value && typeof (value as Element).closest === 'function' ? (value as Element).closest(selector) : null
+}
+
 function isEditableElement(value: EventTarget | Element | null | undefined): boolean {
-  return Boolean(value && typeof (value as Element).closest === 'function' && (value as Element).closest('input, textarea, [contenteditable="true"]'))
+  return Boolean(closestElement(value, 'input, textarea, [contenteditable="true"]'))
+}
+
+function isCanvasScrollElement(value: EventTarget | Element | null | undefined): boolean {
+  return Boolean(closestElement(value, '[data-canvas-scroll="true"]'))
 }
 
 export function shouldWorkspaceWheelZoom(
   target: EventTarget | null,
   activeElement: Element | null = typeof document === 'undefined' ? null : document.activeElement,
 ): boolean {
-  return !isEditableElement(target) && !isEditableElement(activeElement)
+  return !isEditableElement(target) && !isEditableElement(activeElement) && !isCanvasScrollElement(target)
 }
 
 export type ResizeEdge = 'e' | 's' | 'se'
@@ -276,6 +336,10 @@ export function activeTranscriptIndex(cues: { s: number; e?: number }[], time: n
 
 export function realTranscriptChunks<T extends { t_start: number | null; anchor: string | null }>(chunks: T[]): T[] {
   return chunks.filter((chunk) => chunk.t_start != null && chunk.anchor == null)
+}
+
+export function videoContextChunks<T extends { text: string; t_start: number | null; anchor: string | null }>(chunks: T[]): T[] {
+  return chunks.filter((chunk) => chunk.text.trim().length > 0 && !realTranscriptChunks([chunk]).length)
 }
 
 export function cardModeChoices(kind: string): ModeChoice[] {

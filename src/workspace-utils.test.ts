@@ -9,8 +9,10 @@ import {
   providerSourceLabel,
   normalizeWorkspaceKind,
   renderMarkdown,
+  renderStructuredContext,
   resizeCardBox,
   realTranscriptChunks,
+  videoContextChunks,
   shouldWorkspaceWheelZoom,
   videoPlaybackUrl,
   videoStartSeconds,
@@ -161,6 +163,45 @@ test("workspace wheel skips zoom while editing markdown or text", () => {
   expect(shouldWorkspaceWheelZoom(normal, normal)).toBe(true);
 });
 
+test("renders structured context sections and grouped links safely", () => {
+  const html = renderStructuredContext({
+    profile: "product",
+    confidence: 0.82,
+    source: { publisher: "Granola", published_at: "2026-01-02", source_url: "https://granola.ai" },
+    summary: "Granola summarizes meetings.",
+    sections: [{ title: "What it does", body: "Turns notes into summaries.", links: [{ url: "https://granola.ai", label: "Official" }] }],
+    links: [{ category: "official", url: "https://granola.ai", label: "Granola" }],
+  });
+
+  expect(html).toContain("Structured context");
+  expect(html).toContain("Granola summarizes meetings.");
+  expect(html).toContain("What it does");
+  expect(html).toContain("href=\"https://granola.ai\"");
+});
+
+test("renderStructuredContext escapes unsafe content and skips bad urls", () => {
+  const html = renderStructuredContext({
+    profile: "general",
+    confidence: 0.4,
+    summary: "<script>alert(1)</script>",
+    sections: [{ title: "Main", body: "<b>safe text</b>" }],
+    links: [{ category: "official", url: "javascript:alert(1)", label: "Bad" }],
+  });
+
+  expect(html).not.toContain("<script>");
+  expect(html).not.toContain("javascript:alert");
+  expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+});
+
+test("workspace wheel scrolls markdown card bodies instead of zooming canvas", () => {
+  const markdownBody = {
+    closest: (selector: string) => selector === '[data-canvas-scroll="true"]' ? {} : null,
+  } as unknown as Element;
+  const normal = { closest: () => null } as unknown as Element;
+
+  expect(shouldWorkspaceWheelZoom(markdownBody, normal)).toBe(false);
+});
+
 test("finds active transcript cue from playback time", () => {
   const cues = [{ s: 0, e: 10 }, { s: 10, e: 20 }, { s: 25 }];
   expect(activeTranscriptIndex(cues, 4)).toBe(0);
@@ -169,13 +210,14 @@ test("finds active transcript cue from playback time", () => {
   expect(activeTranscriptIndex([], 30)).toBe(-1);
 });
 
-test("filters video transcript to speech cues, not timestamped metadata or music summaries", () => {
+test("splits video speech cues from saved YouTube context chunks", () => {
   const chunks = [
-    { text: "Video: CREAM SODA", t_start: 0, t_end: null, anchor: "metadata" },
-    { text: "Description text", t_start: 0, t_end: null, anchor: "description" },
-    { text: "Music segments (no speech): 0:13–2:10", t_start: 13.1, t_end: null, anchor: "music-segments" },
+    { text: "Video: CREAM SODA", t_start: null, t_end: null, anchor: "metadata" },
+    { text: "Description text", t_start: null, t_end: null, anchor: "description" },
+    { text: "Music segments (no speech): 0:13–2:10", t_start: null, t_end: null, anchor: "music-segments" },
     { text: "actual spoken words", t_start: 42, t_end: 48, anchor: null },
   ];
 
   expect(realTranscriptChunks(chunks)).toEqual([{ text: "actual spoken words", t_start: 42, t_end: 48, anchor: null }]);
+  expect(videoContextChunks(chunks).map((chunk) => chunk.anchor)).toEqual(["metadata", "description", "music-segments"]);
 });

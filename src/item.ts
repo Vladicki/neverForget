@@ -3,7 +3,7 @@
 // Data source: GET /v1/items/:id when ?id= is present; otherwise a demo item keyed
 // by ?kind= so every format is viewable without a live DB.
 import './style.css'
-import { realTranscriptChunks, videoPlaybackUrl, videoStartSeconds, visualAssetUrl, youtubeEmbedUrl, type UiAsset } from './workspace-utils'
+import { realTranscriptChunks, renderStructuredContext, videoContextChunks, videoPlaybackUrl, videoStartSeconds, visualAssetUrl, youtubeEmbedUrl, type UiAsset } from './workspace-utils'
 import { mountTheme } from './theme'
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T
@@ -48,8 +48,19 @@ function hostOf(url: string | null): string {
 
 // ---------- per-kind renderers ----------
 // Each returns the innerHTML for #kind-slot and may register handlers via a return fn.
+function videoContextLabel(anchor: string | null): string {
+  if (!anchor) return 'Saved context'
+  if (anchor.startsWith('song:')) return 'Lyrics'
+  return anchor.replace(/-/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
+}
+
+function renderVideoContextBlock(c: Chunk): string {
+  return `<div class="block"><h3>${esc(videoContextLabel(c.anchor))}</h3><p>${esc(c.text).replace(/\n/g, '<br>')}</p></div>`
+}
+
 function renderVideo(it: Item): string {
   const cues = realTranscriptChunks(it.chunks)
+  const context = videoContextChunks(it.chunks)
   const chapters: { start: number; title: string }[] = it.metadata.chapters ?? []
   const dur = it.metadata.duration_sec ? fmtTc(it.metadata.duration_sec) : ''
   const chaptersHtml = chapters.length
@@ -57,10 +68,14 @@ function renderVideo(it: Item): string {
     : ''
   const lines = cues.length
     ? cues.map((c) => `<div class="t-line" data-t="${c.t_start ?? 0}" data-tc="${fmtTc(c.t_start)}"><span class="tc">${fmtTc(c.t_start)}</span><span>${esc(c.text)}</span></div>`).join('')
-    : `<div class="t-line"><span class="tc"></span><span>No transcript captured.</span></div>`
+    : `<div class="t-line"><span class="tc"></span><span>No speech transcript captured.</span></div>`
+  const contextHtml = context.length
+    ? `<div class="notion video-context" aria-label="Video saved context">${context.map(renderVideoContextBlock).join('')}</div>`
+    : ''
   const poster = visualAssetUrl(it.assets, ['thumbnail', 'frame', 'screenshot'])
   const embed = youtubeEmbedUrl(it.source_url)
   const playback = videoPlaybackUrl(it.source_url)
+  const structured = renderStructuredContext(it.metadata.enrichment)
   const player = embed
     ? `<div class="detail-video-player" data-embed="${esc(embed)}">` +
       `<button class="detail-poster" id="video-play" aria-label="Play video">` +
@@ -75,6 +90,8 @@ function renderVideo(it: Item): string {
     player +
     chaptersHtml +
     `<div class="transcript" id="transcript"><div class="t-head"><span>Transcript</span><span id="t-matches"></span></div>${lines}</div>` +
+    contextHtml +
+    structured +
     `</div>`
   )
 }
@@ -96,12 +113,14 @@ function renderImage(it: Item): string {
 
 function renderText(it: Item): string {
   const blocks = it.chunks.map((c) => `<div class="block"><p>${esc(c.text)}</p></div>`).join('')
+  const structured = renderStructuredContext(it.metadata.enrichment)
   return (
     `<div class="kind-view on" data-kind="text">` +
     `<div class="summary pending" id="enrich-pending"><div class="eyebrow">Context · not fetched yet</div>` +
     `<p>I can search the web to identify what this note refers to. This note stays private — nothing runs without your say-so.</p>` +
     `<div class="consent"><button class="btn btn-signal" style="width:auto" id="enrich-go">✳ Find context</button>` +
     `<button class="btn btn-ghost" style="width:auto; margin:0">Keep private</button></div></div>` +
+    structured +
     `<div class="notion" spellcheck="false" aria-label="Note content">${blocks || '<div class="block"><p>(empty)</p></div>'}</div>` +
     `</div>`
   )
@@ -111,6 +130,7 @@ function renderLink(it: Item): string {
   const host = hostOf(it.source_url)
   const summary = it.chunks[0]?.text ?? ''
   const rest = it.chunks.slice(1).map((c) => `<div class="block"><p>${esc(c.text)}</p></div>`).join('')
+  const structured = renderStructuredContext(it.metadata.enrichment)
   return (
     `<div class="kind-view on" data-kind="link">` +
     `<div class="linkcard"><div class="shot">⌘</div><div class="meta"><b>${esc(it.title)}</b>` +
@@ -119,6 +139,7 @@ function renderLink(it: Item): string {
     `<div class="actions"><button class="chipbtn" id="preview-open"><span class="glyph">✳</span> preview</button>` +
     `<a class="chipbtn" href="${esc(it.source_url ?? '#')}" target="_blank" rel="noopener">open in new tab ↗</a></div></div></div>` +
     (summary ? `<div class="summary"><div class="eyebrow">Page summary · from ${esc(host)}</div><p>${esc(summary)}</p></div>` : '') +
+    structured +
     (rest ? `<div class="notion"><div class="block"><h2>Captured text</h2></div>${rest}</div>` : '') +
     `</div>`
   )
