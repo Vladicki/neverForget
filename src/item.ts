@@ -114,12 +114,14 @@ function renderImage(it: Item): string {
 function renderText(it: Item): string {
   const blocks = it.chunks.map((c) => `<div class="block"><p>${esc(c.text)}</p></div>`).join('')
   const structured = renderStructuredContext(it.metadata.enrichment)
-  return (
-    `<div class="kind-view on" data-kind="text">` +
+  const pending = structured ? '' :
     `<div class="summary pending" id="enrich-pending"><div class="eyebrow">Context · not fetched yet</div>` +
     `<p>I can search the web to identify what this note refers to. This note stays private — nothing runs without your say-so.</p>` +
     `<div class="consent"><button class="btn btn-signal" style="width:auto" id="enrich-go">✳ Find context</button>` +
-    `<button class="btn btn-ghost" style="width:auto; margin:0">Keep private</button></div></div>` +
+    `<button class="btn btn-ghost" style="width:auto; margin:0">Keep private</button></div></div>`
+  return (
+    `<div class="kind-view on" data-kind="text">` +
+    pending +
     structured +
     `<div class="notion" spellcheck="false" aria-label="Note content">${blocks || '<div class="block"><p>(empty)</p></div>'}</div>` +
     `</div>`
