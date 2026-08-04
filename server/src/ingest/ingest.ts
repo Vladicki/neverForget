@@ -6,6 +6,7 @@ import { putBlob } from "../store/garage.ts";
 import { chunkTranscript, chunkMarkdown, chunkText, type RawChunk, type TranscriptCue } from "./chunk.ts";
 import { tagItem } from "../tags/tagger.ts";
 import { writeItemGraph } from "../graph/store.ts";
+import { buildEnrichmentChunks, enrichItem, fallbackEnrichment, type ItemEnrichment } from "./enrichment.ts";
 import { buildExtractionChunks, extractItem, fallbackExtraction, filterRawChunksForSearch, type ItemExtraction } from "./extraction.ts";
 import { deriveMediaAssets } from "./media-assets.ts";
 export type { RawChunk } from "./chunk.ts";
@@ -54,9 +55,10 @@ export function toChunks(item: IngestItem): RawChunk[] {
 
 export async function prepareIngestChunksAndExtraction(item: IngestItem, opts: {
   extractor?: (input: { fallbackText: string; chunks: RawChunk[] }) => Promise<ItemExtraction>;
+  enricher?: (input: { fallbackText: string; chunks: RawChunk[] }) => Promise<ItemEnrichment>;
 } = {}): Promise<{
   chunks: RawChunk[];
-  metadata: Record<string, unknown> & { extraction: ItemExtraction };
+  metadata: Record<string, unknown> & { extraction: ItemExtraction; enrichment: ItemEnrichment };
   graphExtraction: ItemExtraction;
 }> {
   const baseRaw = toChunks(item);
@@ -68,13 +70,21 @@ export async function prepareIngestChunksAndExtraction(item: IngestItem, opts: {
       ? await opts.extractor({ fallbackText, chunks: filteredRaw })
       : await extractItem({ title: item.title, kind: item.kind, sourceUrl: item.source_url, chunks: filteredRaw, sensitive: item.sensitive });
   const extractionChunks = buildExtractionChunks(extraction);
+  const enrichment = item.sensitive
+    ? fallbackEnrichment({ title: item.title, kind: item.kind, sourceUrl: item.source_url, text: fallbackText, sensitive: true })
+    : opts.enricher
+      ? await opts.enricher({ fallbackText, chunks: filteredRaw })
+      : await enrichItem({ title: item.title, kind: item.kind, sourceUrl: item.source_url, chunks: filteredRaw, sensitive: item.sensitive, metadata: item.metadata });
+  const enrichmentChunks = buildEnrichmentChunks(enrichment);
   const structuredOnly = item.kind === "link";
-  const chunks = structuredOnly ? extractionChunks : [...extractionChunks, ...filteredRaw];
+  const structuredChunks = [...extractionChunks, ...enrichmentChunks];
+  const chunks = structuredOnly ? structuredChunks : [...structuredChunks, ...filteredRaw];
   return {
     chunks: chunks.length ? chunks : baseRaw,
     metadata: {
       ...(item.metadata ?? {}),
       extraction,
+      enrichment,
       ...(structuredOnly ? { raw_capture: { chunks: filteredRaw, original_chunks: baseRaw.length } } : {}),
     },
     graphExtraction: item.sensitive ? { ...extraction, entities: [], relationships: [] } : extraction,

@@ -1,5 +1,19 @@
 import { expect, test } from "bun:test";
 import { prepareIngestChunksAndExtraction } from "./src/ingest/ingest.ts";
+import type { ItemEnrichment } from "./src/ingest/enrichment.ts";
+
+function testEnrichment(summary = "Generated structured context"): ItemEnrichment {
+  return {
+    profile: "product",
+    confidence: 0.8,
+    generated_at: "2026-08-04T00:00:00.000Z",
+    source: { publisher: "Example", source_url: "https://example.com" },
+    summary,
+    sections: [{ title: "Main functionality", body: "Explains what the saved item does." }],
+    links: [{ category: "official", url: "https://example.com", label: "Official site" }],
+    evidence: [{ kind: "url", ref: "https://example.com", title: "Example" }],
+  };
+}
 
 test("prepareIngestChunksAndExtraction stores extraction metadata and prepends extraction chunks before raw chunks", async () => {
   const item = {
@@ -26,6 +40,7 @@ Home Pricing Login Sign up Privacy Terms`,
       useful_links: [],
       relationships: [],
     }),
+    enricher: async () => testEnrichment(),
   });
 
   expect(prepared.metadata.extraction.status).toBe("fallback");
@@ -66,9 +81,10 @@ Follow CNN World Africa Americas Markets Tech Media Calculators Videos`,
       useful_links: [],
       relationships: [],
     }),
+    enricher: async () => testEnrichment(),
   });
 
-  expect(prepared.chunks.map((c) => c.anchor)).toEqual(["extraction-summary", "extraction-key-points"]);
+  expect(prepared.chunks.map((c) => c.anchor)).toEqual(["extraction-summary", "extraction-key-points", "enrichment-summary", "enrichment-main-functionality", "enrichment-links"]);
   expect(prepared.chunks.some((c) => c.text.includes("CNN values your feedback"))).toBe(false);
   expect(prepared.chunks.some((c) => c.text.includes("Follow CNN World Africa"))).toBe(false);
   expect((prepared.metadata.raw_capture as { chunks?: unknown[] }).chunks?.length).toBeGreaterThan(0);
@@ -85,4 +101,44 @@ test("prepareIngestChunksAndExtraction avoids LLM and graph facts for sensitive 
   expect(prepared.metadata.extraction.status).toBe("fallback");
   expect(prepared.metadata.extraction.relationships).toEqual([]);
   expect(prepared.graphExtraction.relationships).toEqual([]);
+});
+
+test("prepareIngestChunksAndExtraction stores enrichment metadata and searchable chunks", async () => {
+  const prepared = await prepareIngestChunksAndExtraction({
+    kind: "text",
+    title: "Granola AI meeting",
+    text: "Granola AI meeting",
+  }, {
+    extractor: async () => ({
+      status: "fallback",
+      confidence: 0.35,
+      content_type: "text",
+      audience: null,
+      what_it_is: "Granola AI meeting",
+      summary: "Granola AI meeting",
+      key_points: [],
+      topics: ["text"],
+      entities: [],
+      claims: [],
+      useful_links: [],
+      relationships: [],
+    }),
+    enricher: async () => testEnrichment("Granola is an AI meeting notes app."),
+  });
+
+  expect(prepared.metadata.enrichment.summary).toBe("Granola is an AI meeting notes app.");
+  expect(prepared.chunks.map((c) => c.anchor)).toContain("enrichment-summary");
+  expect(prepared.chunks.map((c) => c.anchor)).toContain("enrichment-main-functionality");
+});
+
+test("prepareIngestChunksAndExtraction uses local-only enrichment for sensitive items", async () => {
+  const prepared = await prepareIngestChunksAndExtraction({
+    kind: "text",
+    title: "Sensitive note",
+    sensitive: true,
+    text: "private note",
+  });
+
+  expect(prepared.metadata.enrichment.confidence).toBeLessThanOrEqual(0.35);
+  expect(prepared.metadata.enrichment.evidence).toEqual([{ kind: "chunk", ref: "local-content", title: "Sensitive note" }]);
 });
