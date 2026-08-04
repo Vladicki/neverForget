@@ -1,3 +1,6 @@
+import { config } from "../config.ts";
+import { hasFirecrawlConfig, scrapeWeb, searchWeb, type WebScrapeResult, type WebSearchResult } from "../harness/firecrawl.ts";
+import { generate } from "../llm/gemini.ts";
 import type { RawChunk } from "./chunk.ts";
 
 export type EnrichmentProfile = "technical" | "product" | "art_inspiration" | "general";
@@ -40,6 +43,38 @@ export type EnrichmentFallbackInput = {
   sourceUrl?: string | null;
   text: string;
   sensitive?: boolean;
+};
+
+export type EnrichmentEvidenceSource = {
+  title: string;
+  url: string;
+  snippet?: string | null;
+  markdown?: string;
+};
+
+export type EnrichItemInput = {
+  title: string;
+  kind: string;
+  sourceUrl?: string | null;
+  chunks: RawChunk[];
+  sensitive?: boolean;
+  metadata?: Record<string, unknown>;
+};
+
+export type EnrichDeps = {
+  hasWeb?: () => boolean;
+  searchWeb?: (query: string, limit?: number) => Promise<WebSearchResult[]>;
+  scrapeWeb?: (url: string) => Promise<WebScrapeResult>;
+  generateJson?: (prompt: EnrichmentPrompt) => Promise<unknown>;
+};
+
+export type EnrichmentPrompt = {
+  title: string;
+  kind: string;
+  sourceUrl: string | null;
+  localText: string;
+  metadata: Record<string, unknown>;
+  webEvidence: EnrichmentEvidenceSource[];
 };
 
 const PROFILES = new Set<EnrichmentProfile>(["technical", "product", "art_inspiration", "general"]);
@@ -111,6 +146,82 @@ export function buildEnrichmentChunks(enrichment: ItemEnrichment): RawChunk[] {
   }
 
   return chunks.filter((chunk) => chunk.text.trim().length > 0);
+}
+
+export async function enrichItem(input: EnrichItemInput, deps: EnrichDeps = {}): Promise<ItemEnrichment> {
+  const localText = input.chunks.map((c) => c.text).join("\n\n").slice(0, 18_000);
+  const fallback = { title: input.title, kind: input.kind, sourceUrl: input.sourceUrl, text: localText, sensitive: input.sensitive };
+  if (input.sensitive) return fallbackEnrichment(fallback);
+
+  try {
+    const webEvidence = input.kind === "text"
+      ? await gatherTextNoteWebEvidence(input.title, localText, deps)
+      : [];
+    const raw = await (deps.generateJson ?? generateEnrichmentJson)({
+      title: input.title,
+      kind: input.kind,
+      sourceUrl: input.sourceUrl ?? null,
+      localText,
+      metadata: input.metadata ?? {},
+      webEvidence,
+    });
+    return validateEnrichment(raw, fallback);
+  } catch (e) {
+    console.warn(`enrichment fallback for ${input.title}: ${(e as Error).message}`);
+    return fallbackEnrichment(fallback);
+  }
+}
+
+export function buildTextNoteWebQuery(title: string, text: string): string {
+  return `${title} ${text.replace(/\s+/g, " ").trim()}`.trim().slice(0, 180);
+}
+
+async function gatherTextNoteWebEvidence(inputTitle: string, localText: string, deps: EnrichDeps): Promise<EnrichmentEvidenceSource[]> {
+  const hasWeb = deps.hasWeb ?? hasFirecrawlConfig;
+  if (!hasWeb()) return [];
+  const search = deps.searchWeb ?? searchWeb;
+  const scrape = deps.scrapeWeb ?? scrapeWeb;
+  const results = await search(buildTextNoteWebQuery(inputTitle, localText), 5);
+  const evidence: EnrichmentEvidenceSource[] = [];
+  for (const result of results.slice(0, 3)) {
+    try {
+      const scraped = result.markdown ? null : await scrape(result.url);
+      evidence.push({
+        title: scraped?.title ?? result.title,
+        url: scraped?.url ?? result.url,
+        snippet: result.snippet ?? scraped?.description ?? null,
+        markdown: (result.markdown ?? scraped?.markdown ?? "").slice(0, 6000),
+      });
+    } catch {
+      evidence.push({ title: result.title, url: result.url, snippet: result.snippet, markdown: result.markdown });
+    }
+  }
+  return evidence;
+}
+
+async function generateEnrichmentJson(prompt: EnrichmentPrompt): Promise<unknown> {
+  const response = await generate({
+    model: config.gemini.chatModel,
+    temperature: 0,
+    system: `Generate adaptive structured memory enrichment. Return only valid JSON with fields: profile, confidence, generated_at, source, summary, sections, links, evidence. Profiles: technical, product, art_inspiration, general. Technical/product items must be concise and functionality-first. Art/inspiration items may describe mood, style, references, and why it matters. Do not invent authors, dates, reviews, GitHub links, docs, pricing, or source links. Omit unsupported sections. Every URL in links or evidence must come from sourceUrl or webEvidence.`,
+    contents: [{ role: "user", parts: [{ text: JSON.stringify(prompt).slice(0, 28_000) }] }],
+  });
+  return parseJsonObject(response.text ?? "{}");
+}
+
+function parseJsonObject(text: string): unknown {
+  const trimmed = text.trim();
+  try { return JSON.parse(trimmed); } catch {}
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i)?.[1];
+  if (fenced) {
+    try { return JSON.parse(fenced); } catch {}
+  }
+  const start = trimmed.indexOf("{");
+  const end = trimmed.lastIndexOf("}");
+  if (start >= 0 && end > start) {
+    try { return JSON.parse(trimmed.slice(start, end + 1)); } catch {}
+  }
+  return {};
 }
 
 function inferProfile(input: EnrichmentFallbackInput): EnrichmentProfile {

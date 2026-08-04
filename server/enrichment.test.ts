@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { buildEnrichmentChunks, fallbackEnrichment, validateEnrichment } from "./src/ingest/enrichment.ts";
+import { buildEnrichmentChunks, buildTextNoteWebQuery, enrichItem, fallbackEnrichment, validateEnrichment } from "./src/ingest/enrichment.ts";
 
 test("validateEnrichment normalizes adaptive sections and useful links", () => {
   const enrichment = validateEnrichment({
@@ -59,4 +59,55 @@ test("buildEnrichmentChunks emits searchable anchored chunks", () => {
     "enrichment-main-ideas",
     "enrichment-links",
   ]);
+});
+
+test("buildTextNoteWebQuery uses note title and concise text", () => {
+  expect(buildTextNoteWebQuery("Granola AI meeting", "Find reviews and official source for the meeting notes app."))
+    .toBe("Granola AI meeting Find reviews and official source for the meeting notes app.");
+});
+
+test("enrichItem researches non-sensitive text notes and validates model output", async () => {
+  const enrichment = await enrichItem({
+    title: "Granola AI meeting",
+    kind: "text",
+    sourceUrl: null,
+    chunks: [{ text: "Granola AI meeting", anchor: "note" }],
+    sensitive: false,
+  }, {
+    hasWeb: () => true,
+    searchWeb: async () => [{ title: "Granola", url: "https://granola.ai", snippet: "AI meeting notes", provider: "firecrawl" }],
+    scrapeWeb: async () => ({ title: "Granola", url: "https://granola.ai", markdown: "Granola is an AI meeting notes app.", description: "AI notes", provider: "firecrawl" }),
+    generateJson: async () => ({
+      profile: "product",
+      confidence: 0.86,
+      summary: "Granola is an AI meeting notes app.",
+      sections: [{ title: "What it does", body: "It helps capture and summarize meetings." }],
+      links: [{ category: "official", url: "https://granola.ai", label: "Official site" }],
+      evidence: [{ kind: "url", ref: "https://granola.ai", title: "Granola" }],
+    }),
+  });
+
+  expect(enrichment.profile).toBe("product");
+  expect(enrichment.summary).toContain("AI meeting notes");
+  expect(enrichment.links[0].url).toBe("https://granola.ai");
+});
+
+test("enrichItem skips web research for sensitive text notes", async () => {
+  let searched = false;
+  const enrichment = await enrichItem({
+    title: "Private meeting",
+    kind: "text",
+    sourceUrl: null,
+    chunks: [{ text: "private secret planning note", anchor: "note" }],
+    sensitive: true,
+  }, {
+    hasWeb: () => true,
+    searchWeb: async () => { searched = true; return []; },
+    scrapeWeb: async () => { throw new Error("not called"); },
+    generateJson: async () => { throw new Error("not called"); },
+  });
+
+  expect(searched).toBe(false);
+  expect(enrichment.confidence).toBeLessThanOrEqual(0.35);
+  expect(enrichment.evidence).toEqual([{ kind: "chunk", ref: "local-content", title: "Private meeting" }]);
 });
