@@ -18,6 +18,7 @@ type Connector = {
   desc: string
   status: 'off' | 'syncing' | 'on'
   synced?: number
+  statusText?: string
   scan?: Scan // present → Notes source, runs sensitivity check
   // 'import' → no API exposes this source's saved content; user drops an export
   // file (Instagram/TikTok saved, Keep, Apple Notes). Default 'live'.
@@ -106,7 +107,8 @@ function card(c: Connector): HTMLElement {
   el.innerHTML =
     `<div class="cc-top"><span class="cc-glyph"><img src="/logos/${c.id}.svg" alt="" width="20" height="20"></span>` +
     `<div><b class="cc-name">${c.name}</b><span class="cc-desc">${c.desc}</span></div></div>` +
-    `<button class="cbtn ${c.status === 'on' ? 'on' : c.scan ? 'signal' : 'ghost'}" ${c.status === 'syncing' ? 'disabled' : ''}>${btnLabel}</button>`
+    `<button class="cbtn ${c.status === 'on' ? 'on' : c.scan ? 'signal' : 'ghost'}" ${c.status === 'syncing' ? 'disabled' : ''}>${btnLabel}</button>` +
+    (c.statusText ? `<span class="cc-desc">${escapeHtml(c.statusText)}</span>` : '')
   el.querySelector('button')!.addEventListener('click', () => connect(c))
   return el
 }
@@ -114,8 +116,117 @@ function card(c: Connector): HTMLElement {
 function connect(c: Connector) {
   if (c.status !== 'off') return
   if (c.scan) return openSensitivity(c)
-  c.status = 'syncing'; render()
-  setTimeout(() => { c.status = 'on'; render() }, 900)
+  runSync(c)
+}
+
+async function inputFor(c: Connector): Promise<Record<string, unknown> | null> {
+  if (c.id === 'obsidian') {
+    const path = prompt('Server-local markdown file or folder path')?.trim()
+    return path ? { path } : null
+  }
+  if (c.id === 'notion') {
+    const token = prompt('Notion integration token')?.trim()
+    return token ? { token } : null
+  }
+  if (c.id === 'youtube') {
+    const url = prompt('YouTube video URL')?.trim()
+    return url ? { url } : null
+  }
+  if (c.id === 'pinterest') {
+    const token = prompt('Pinterest API token')?.trim()
+    if (!token) return null
+    const boardIds = prompt('Pinterest board IDs, comma-separated')?.split(',').map((x) => x.trim()).filter(Boolean) ?? []
+    return boardIds.length ? { token, boardIds } : null
+  }
+  if (c.id === 'apple') {
+    const text = prompt('Paste Apple Notes export text. Separate notes with ---')?.trim()
+    return text ? { text } : null
+  }
+  if (c.mode === 'import' || c.id === 'telegram') return importJson(c.name)
+  return {}
+}
+
+async function importJson(name: string): Promise<Record<string, unknown> | null> {
+  const fileText = await pickTextFile('.json,application/json,text/plain')
+  const raw = fileText ?? prompt(`Paste ${name} export JSON`)?.trim()
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : null
+  } catch {
+    alert('Export must be valid JSON')
+    return null
+  }
+}
+
+function pickTextFile(accept: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = accept
+    let settled = false
+    const finish = (text: string | null) => { if (!settled) { settled = true; resolve(text) } }
+    input.addEventListener('cancel', () => finish(null))
+    input.addEventListener('change', async () => {
+      const file = input.files?.[0]
+      finish(file ? await file.text() : null)
+    })
+    input.click()
+  })
+}
+
+async function runSync(c: Connector) {
+  const input = await inputFor(c)
+  if (!input) return
+  c.status = 'syncing'
+  c.statusText = c.mode === 'import' ? 'importing…' : 'syncing…'
+  render()
+  try {
+    const result = await postIngest(c.id, input, (message) => { c.statusText = message; render() })
+    c.synced = result.items
+    c.statusText = result.excludedChunks ? `${result.excludedChunks} private chunk${result.excludedChunks === 1 ? '' : 's'} kept out` : ''
+    c.status = 'on'
+  } catch (e) {
+    c.status = 'off'
+    c.statusText = (e as Error).message
+  }
+  render()
+}
+
+type Done = { items: number; chunks: number; excludedChunks: number }
+async function postIngest(connector: string, input: Record<string, unknown>, onStatus: (message: string) => void): Promise<Done> {
+  const res = await fetch('/v1/ingest', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ connector, input }),
+  })
+  if (!res.ok || !res.body) throw new Error(`server ${res.status}`)
+  const reader = res.body.getReader()
+  const dec = new TextDecoder()
+  let buf = ''
+  let done: Done | null = null
+  for (;;) {
+    const { done: finished, value } = await reader.read()
+    if (finished) break
+    buf += dec.decode(value, { stream: true })
+    const frames = buf.split('\n\n')
+    buf = frames.pop() ?? ''
+    for (const f of frames) {
+      const line = f.split('\n').find((l) => l.startsWith('data: '))
+      if (!line) continue
+      const ev = JSON.parse(line.slice(6))
+      if (ev.type === 'status') onStatus(ev.message)
+      if (ev.type === 'item') onStatus(`${ev.skipped ? 'skipped' : 'saved'} ${ev.title}`)
+      if (ev.type === 'done') done = ev
+      if (ev.type === 'error') throw new Error(ev.message)
+    }
+  }
+  if (!done) throw new Error('ingest ended without completion')
+  return done
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]!))
 }
 
 // ---------- sensitivity check modal ----------
@@ -144,14 +255,9 @@ $('#sens-cancel').addEventListener('click', closeModal)
 modal.addEventListener('click', (e) => { if (e.target === modal) closeModal() })
 $('#sens-approve').addEventListener('click', () => {
   if (!pending) return
-  const s = pending.scan!
-  const kept = [...sensBody.querySelectorAll<HTMLInputElement>('input:checked')].length
-  pending.synced = s.auto + kept // excluded never counted
-  pending.status = 'syncing'
   const c = pending
   closeModal()
-  render()
-  setTimeout(() => { c.status = 'on'; render() }, 900)
+  runSync(c)
 })
 
 render()

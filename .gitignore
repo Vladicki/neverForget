@@ -1,11 +1,35 @@
 node_modules/
 dist/
+
+# local env and secrets
 .env
+.env.*
+!.env.example
 dockerfile/.env
-*.log
-.DS_Store
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+secrets/
+.secret/
+credentials.json
+service-account*.json
+google-credentials*.json
+firebase-admin*.json
+
+# local exports and private data
 .firecrawl/
 data/
+exports/
+imports/
+takeout/
+*.har
+
+# generated/local artifacts
+*.log
+.DS_Store
 server/eval/checkpoint.json
 server/eval/report.json
 

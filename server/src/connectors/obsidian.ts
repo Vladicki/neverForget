@@ -2,7 +2,7 @@
 // no auth. Walk it, ingest each .md as a markdown item. Proves the live path
 // with zero external dependencies.
 import { readdir, readFile, stat } from "node:fs/promises";
-import { join, relative, basename } from "node:path";
+import { join, relative, basename, dirname } from "node:path";
 import type { Connector, SyncEvent } from "./types.ts";
 import type { IngestItem } from "../ingest/ingest.ts";
 
@@ -12,9 +12,30 @@ async function* walk(dir: string): AsyncIterable<string> {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
       yield* walk(full);
-    } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".md")) {
+    } else if (isMarkdown(entry.name)) {
       yield full;
     }
+  }
+}
+
+function isMarkdown(path: string): boolean {
+  return path.toLowerCase().endsWith(".md");
+}
+
+async function* itemsForFiles(files: Iterable<string> | AsyncIterable<string>, root: string): AsyncIterable<SyncEvent> {
+  for await (const file of files) {
+    const md = await readFile(file, "utf8");
+    if (!md.trim()) continue;
+    const rel = relative(root, file);
+    const item: IngestItem = {
+      kind: "markdown",
+      connector: "obsidian",
+      title: titleOf(md, file),
+      source_url: `file://${rel.split("/").map(encodeURIComponent).join("/")}`,
+      markdown: md,
+      metadata: { root, path: rel },
+    };
+    yield { type: "item", item };
   }
 }
 
@@ -29,25 +50,20 @@ export const obsidian: Connector = {
   mode: "live",
   notesTier: true, // personal vault → scan before embed
   async *sync(input): AsyncIterable<SyncEvent> {
-    const vault = String(input.vaultPath ?? "");
-    if (!vault) throw new Error("obsidian: vaultPath required");
-    const s = await stat(vault).catch(() => null);
-    if (!s?.isDirectory()) throw new Error(`obsidian: not a directory: ${vault}`);
+    const path = String(input.path ?? input.vaultPath ?? "");
+    if (!path) throw new Error("obsidian: path or vaultPath required");
+    const s = await stat(path).catch(() => null);
+    if (!s) throw new Error(`obsidian: path not found: ${path}`);
 
-    yield { type: "status", message: `scanning vault ${vault}` };
-    for await (const file of walk(vault)) {
-      const md = await readFile(file, "utf8");
-      if (!md.trim()) continue;
-      const rel = relative(vault, file);
-      const item: IngestItem = {
-        kind: "markdown",
-        connector: "obsidian",
-        title: titleOf(md, file),
-        source_url: `obsidian://${rel}`,
-        markdown: md,
-        metadata: { vault, path: rel },
-      };
-      yield { type: "item", item };
+    if (s.isFile()) {
+      if (!isMarkdown(path)) throw new Error(`obsidian: not a markdown file: ${path}`);
+      yield { type: "status", message: `scanning markdown file ${path}` };
+      yield* itemsForFiles([path], dirname(path));
+      return;
     }
+
+    if (!s.isDirectory()) throw new Error(`obsidian: not a file or directory: ${path}`);
+    yield { type: "status", message: `scanning markdown folder ${path}` };
+    yield* itemsForFiles(walk(path), path);
   },
 };

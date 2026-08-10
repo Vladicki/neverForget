@@ -371,8 +371,8 @@ function nodeHtml(card: WorkspaceCard, kind: string, mode: string): string {
   if (kind === 'image') return `${head('◎', `${connector} · screenshot`)}<div class="shot">${visual ? `<img class="media-thumb" src="${escapeHtml(visual)}" alt="" />` : '◻'}</div>`
   if (kind === 'markdown') {
     const text = workspaceMarkdownText({ chunks: card.item?.chunks, metadata: card.metadata, preview: card.item?.preview ?? null, title: card.title })
-    if (card.item_id) return `${head('◆', `${connector} · markdown page`)}<pre class="mdpage md-reader" aria-label="Markdown content">${escapeHtml(text)}</pre>`
-    return `${head('◆', 'editable · markdown')}<div class="mdpage notion-mini"><div class="md-editor" data-edit="true" data-initial="${escapeHtml(text)}" contenteditable="true" spellcheck="false">${escapeHtml(text)}</div><div class="md-preview" aria-label="Markdown preview">${renderMarkdown(text)}</div></div>`
+    if (card.item_id) return `${head('◆', `${connector} · markdown page`)}<pre class="mdpage md-reader" data-canvas-scroll="true" aria-label="Markdown content">${escapeHtml(text)}</pre>`
+    return `${head('◆', 'editable · markdown')}<div class="mdpage notion-mini" data-canvas-scroll="true"><div class="md-editor" data-edit="true" data-initial="${escapeHtml(text)}" contenteditable="true" spellcheck="false">${escapeHtml(text)}</div><div class="md-preview" aria-label="Markdown preview">${renderMarkdown(text)}</div></div>`
   }
   const text = previewOf(card)
   return `${head(glyph, card.item_id ? connector : 'text')}<div class="tbody" data-edit="true" data-initial="${escapeHtml(text)}" contenteditable="true">${escapeHtml(text)}</div>`
