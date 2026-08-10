@@ -1,4 +1,5 @@
 # Never Forget
+<img width="2560" height="1600" alt="image" src="https://github.com/user-attachments/assets/c9a1fc01-a6f3-4f39-99af-894b52f96111" />
 
 Never Forget is a local-first RAG system for saved personal knowledge. It ingests notes, Markdown files, videos, links, and export archives, chunks them into citation-ready units, embeds each chunk, stores vectors in Qdrant, and retrieves through hybrid dense, keyword, and graph search.
 
